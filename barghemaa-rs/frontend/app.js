@@ -716,8 +716,14 @@ function openLoginModal() {
     <div id="login-msg" style="font-size:12px;color:var(--text-muted)"></div>
     <div class="settings-section">
       <strong>${dict.orManual}</strong>
-      <input id="manual-bill" class="form-input" placeholder="Bill ID" />
-      <input id="manual-token" class="form-input" placeholder="Bearer Token" />
+      <div class="row-gap">
+        <input id="manual-bill" class="form-input" style="flex:1" placeholder="Bill ID" />
+        <button id="btn-help-bill" class="icon-btn" title="How to find Bill ID">?</button>
+      </div>
+      <div class="row-gap">
+        <input id="manual-token" class="form-input" style="flex:1" placeholder="Bearer Token" />
+        <button id="btn-help-token" class="icon-btn" title="How to obtain Token">?</button>
+      </div>
       <button id="btn-manual-save" class="btn">${dict.saveManual}</button>
     </div>
   `
@@ -747,6 +753,53 @@ function openLoginModal() {
     } catch (err) {
       el("login-msg").textContent = `Error: ${err}`;
     }
+  });
+
+  const showHelpModal = (title, infoText, code) => {
+    const isFa = state.lang === "fa";
+    openModal(
+      title,
+      `
+      <p style="font-size:13px;line-height:1.6;color:var(--text-muted)">${escapeHtml(infoText)}</p>
+      <div><a href="#" id="help-open-url" style="color:var(--accent);font-weight:600">https://ios.bargheman.com/</a></div>
+      <textarea readonly class="form-input" style="height:76px;font-family:Consolas,monospace;font-size:12px;resize:none" dir="ltr">${escapeHtml(code)}</textarea>
+      <div class="row-gap" style="justify-content:space-between">
+        <button id="btn-copy-snippet" class="btn">${isFa ? "کپی کد" : "Copy Code"}</button>
+        <button id="btn-back-login" class="btn btn-primary">${isFa ? "بازگشت به ورود" : "Back to Login"}</button>
+      </div>
+      `
+    );
+    el("help-open-url").addEventListener("click", (e) => {
+      e.preventDefault();
+      invoke("open_external_url", { url: "https://ios.bargheman.com/" });
+    });
+    el("btn-copy-snippet").addEventListener("click", () => {
+      navigator.clipboard.writeText(code);
+      el("btn-copy-snippet").textContent = isFa ? "کپی شد!" : "Copied!";
+    });
+    el("btn-back-login").addEventListener("click", openLoginModal);
+  };
+
+  el("btn-help-bill").addEventListener("click", () => {
+    const isFa = state.lang === "fa";
+    showHelpModal(
+      isFa ? "راهنمای پیدا کردن شناسه قبض (Bill ID)" : "How to find your Bill ID",
+      isFa
+        ? 'به آدرس زیر بروید و با شماره موبایل خود وارد شوید. سپس کد زیر را در کنسول مرورگر (Console) وارد کنید. اگر بار اول است، ابتدا عبارت "allow pasting" را تایپ کنید.'
+        : 'Visit the URL below and log in with your phone number. Then paste the code below into your browser console (type "allow pasting" first if prompted).',
+      "console.log(JSON.parse(JSON.parse(localStorage.getItem('billDefault') || '\"\"')).billIdentifier);"
+    );
+  });
+
+  el("btn-help-token").addEventListener("click", () => {
+    const isFa = state.lang === "fa";
+    showHelpModal(
+      isFa ? "راهنمای دریافت توکن (Bearer Token)" : "How to obtain your Token",
+      isFa
+        ? 'به آدرس زیر بروید و با شماره موبایل خود وارد شوید. سپس کد زیر را در کنسول مرورگر (Console) وارد کنید تا توکن شما نمایش داده شود. اگر بار اول است، ابتدا "allow pasting" را تایپ کنید.'
+        : 'Visit the URL below and log in with your phone number. Then paste the code below into your browser console to print your Token (type "allow pasting" first if prompted).',
+      "console.log(JSON.parse(JSON.parse(localStorage.getItem('userData') || '\"\"'))._token);"
+    );
   });
 
   el("btn-manual-save").addEventListener("click", async () => {
