@@ -1,0 +1,1322 @@
+const { invoke } = window.__TAURI__.core;
+
+const WEEKDAYS_FA = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"];
+
+const I18N = {
+  en: {
+    billLabel: "Bill:",
+    allBills: "All Bills",
+    others: "Others",
+    tipInfo: "View power bill details",
+    tipRefresh: "Refresh now",
+    tipSettings: "Settings",
+    tabs: {
+      planned: "Planned",
+      current: "Current",
+      history: "History",
+      prediction: "Prediction",
+      statistics: "Statistics",
+      heatmap: "Heatmap",
+    },
+    cols: {
+      outage_date: "Outage Date",
+      weekday: "Weekday",
+      bill_label: "Bill",
+      outage_time: "Start Time",
+      outage_stop_time: "Stop Time",
+      reason_outage: "Reason",
+      reg_date: "Register Date",
+      registrar: "Registrar",
+      outage_number: "Outage No.",
+      address: "Address",
+    },
+    noBlackouts: "No blackouts to display.",
+    ready: "Ready",
+    fetching: "Fetching blackout data...",
+    lastUpdate: "Last update:",
+    sessionExpired: "Session expired — please re-login.",
+    copied: "Blackout info copied to clipboard.",
+    copyAction: "Copy Blackout Info",
+    noUpcoming: "No upcoming blackouts",
+    inProgress: "Blackout in progress",
+    nextIn: "Next blackout in",
+    notifTitle: "Barghe Maa Alert",
+    notifBody: (m) => `Blackout in ${m} minutes!`,
+    predEmpty: "Not enough history yet to predict blackout patterns.",
+    predMostLikely: "Most likely pattern:",
+    predOccurrences: "occurrences",
+    predCols: ["Weekday", "Start Window", "Count", "Avg Duration", "Confidence"],
+    statTotal: "Total Blackouts",
+    statDuration: "Total Duration",
+    statAvg: "Avg Duration",
+    statMost: "Most Blackouts",
+    statTopDays: "Top Weekdays",
+    statTopHours: "Top Hours",
+    hmTitle: "Blackout Frequency by Weekday & Hour",
+    hmLow: "Low",
+    hmHigh: "High",
+    hmUnit: "blackouts",
+    billDetails: "Power Bill Details",
+    noBill: "No bill configured.",
+    loading: "Loading...",
+    settingsTitle: "Settings",
+    language: "Language",
+    bills: "Bills",
+    noBills: "No bills",
+    add: "Add",
+    remove: "Remove",
+    refreshNotif: "Refresh & Notifications",
+    autoRefreshMin: "Auto-refresh (min):",
+    remindersMin: "Reminders (min):",
+    refreshStartup: "Refresh on startup",
+    muteNotif: "Mute notifications",
+    startMin: "Start minimized to tray",
+    githubUpdate: "GitHub Auto-Update",
+    checkUpdates: "Check Updates",
+    checking: "Checking GitHub...",
+    upToDate: "You are up to date",
+    newVersion: "New version available:",
+    downloadUpdate: "Download & Update",
+    openRelease: "Open Release Page",
+    exportHistory: "Export History",
+    relogin: "Re-Login",
+    saveSettings: "Save Settings",
+    signInTitle: "Sign In to BargheMaa",
+    mobileLbl: "Mobile Number (09xxxxxxxxx)",
+    sendSms: "Send SMS",
+    codeLbl: "Verification Code",
+    verifySignIn: "Verify & Sign In",
+    orManual: "Or enter manually:",
+    saveManual: "Save Manual Credentials",
+  },
+  fa: {
+    billLabel: "قبض:",
+    allBills: "همه قبض‌ها",
+    others: "سایر",
+    tipInfo: "مشاهده جزئیات قبض برق",
+    tipRefresh: "بروزرسانی",
+    tipSettings: "تنظیمات",
+    tabs: {
+      planned: "برنامه‌ریزی شده",
+      current: "امروز",
+      history: "تاریخچه",
+      prediction: "پیش‌بینی",
+      statistics: "آمار",
+      heatmap: "نقشه حرارتی",
+    },
+    cols: {
+      outage_date: "تاریخ قطعی",
+      weekday: "روز هفته",
+      bill_label: "قبض",
+      outage_time: "شروع",
+      outage_stop_time: "پایان",
+      reason_outage: "علت",
+      reg_date: "تاریخ ثبت",
+      registrar: "ثبت‌کننده",
+      outage_number: "شماره قطعی",
+      address: "آدرس",
+    },
+    noBlackouts: "موردی برای نمایش وجود ندارد.",
+    ready: "آماده",
+    fetching: "در حال دریافت اطلاعات قطعی...",
+    lastUpdate: "آخرین بروزرسانی:",
+    sessionExpired: "نشست منقضی شد — لطفاً دوباره وارد شوید.",
+    copied: "اطلاعات قطعی در کلیپ‌بورد کپی شد.",
+    copyAction: "کپی اطلاعات قطعی",
+    noUpcoming: "قطعی در پیش نیست",
+    inProgress: "قطعی در حال انجام است",
+    nextIn: "قطعی بعدی تا",
+    notifTitle: "هشدار برق ما",
+    notifBody: (m) => `قطعی برق تا ${m} دقیقه دیگر!`,
+    predEmpty: "هنوز تاریخچه کافی برای پیش‌بینی الگوی قطعی وجود ندارد.",
+    predMostLikely: "محتمل‌ترین الگو:",
+    predOccurrences: "بار تکرار",
+    predCols: ["روز هفته", "بازه شروع", "تعداد", "میانگین مدت", "اطمینان"],
+    statTotal: "کل قطعی‌ها",
+    statDuration: "مجموع مدت",
+    statAvg: "میانگین مدت",
+    statMost: "پرتکرارترین روز",
+    statTopDays: "روزهای پرتکرار",
+    statTopHours: "ساعات پرتکرار",
+    hmTitle: "فراوانی قطعی بر اساس روز هفته و ساعت",
+    hmLow: "کم",
+    hmHigh: "زیاد",
+    hmUnit: "قطعی",
+    billDetails: "جزئیات قبض برق",
+    noBill: "قبضی ثبت نشده است.",
+    loading: "در حال بارگذاری...",
+    settingsTitle: "تنظیمات",
+    language: "زبان برنامه",
+    bills: "قبض‌ها",
+    noBills: "قبضی وجود ندارد",
+    add: "افزودن",
+    remove: "حذف",
+    refreshNotif: "بروزرسانی و اعلان‌ها",
+    autoRefreshMin: "بروزرسانی خودکار (دقیقه):",
+    remindersMin: "یادآوری (دقیقه):",
+    refreshStartup: "بروزرسانی هنگام اجرا",
+    muteNotif: "بی‌صدا کردن اعلان‌ها",
+    startMin: "اجرا به صورت مینیمایز در سینی سیستم",
+    githubUpdate: "بروزرسانی خودکار گیت‌هاب",
+    checkUpdates: "بررسی بروزرسانی",
+    checking: "در حال بررسی گیت‌هاب...",
+    upToDate: "برنامه بروز است",
+    newVersion: "نسخه جدید موجود است:",
+    downloadUpdate: "دانلود و نصب",
+    openRelease: "باز کردن صفحه انتشار",
+    exportHistory: "خروجی تاریخچه",
+    relogin: "ورود مجدد",
+    saveSettings: "ذخیره تنظیمات",
+    signInTitle: "ورود به برق ما",
+    mobileLbl: "شماره موبایل (09xxxxxxxxx)",
+    sendSms: "ارسال پیامک",
+    codeLbl: "کد تایید",
+    verifySignIn: "تایید و ورود",
+    orManual: "یا ورود دستی:",
+    saveManual: "ذخیره اطلاعات دستی",
+  },
+};
+
+const state = {
+  bootstrap: null,
+  viewsByBill: {},
+  currentBillId: "__all__",
+  sortState: {},
+  nextBlackoutEpochMs: null,
+  firedReminders: new Set(),
+  ctxTarget: null,
+  lang: "en",
+  lastRefreshText: null,
+};
+
+const el = (id) => document.getElementById(id);
+const t = () => I18N[state.lang] || I18N.en;
+
+function applyLanguage(lang) {
+  state.lang = lang === "fa" ? "fa" : "en";
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === "fa" ? "rtl" : "ltr";
+
+  const dict = t();
+  document.querySelector(".toolbar-label").textContent = dict.billLabel;
+  el("btn-info").title = dict.tipInfo;
+  el("btn-refresh").title = dict.tipRefresh;
+  el("btn-settings").title = dict.tipSettings;
+  el("ctx-copy").textContent = dict.copyAction;
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const key = btn.dataset.tab;
+    if (dict.tabs[key]) btn.textContent = dict.tabs[key];
+  });
+
+  const hmHeader = document.querySelector(".heatmap-header > span");
+  if (hmHeader) hmHeader.textContent = dict.hmTitle;
+  const hmLegend = document.querySelectorAll(".heatmap-legend span");
+  if (hmLegend.length >= 3) {
+    hmLegend[0].textContent = dict.hmLow;
+    hmLegend[2].textContent = dict.hmHigh;
+  }
+
+  renderBillsDropdown();
+  renderActiveViews();
+}
+
+async function init() {
+  bindEvents();
+  await refreshToday();
+  setInterval(refreshToday, 60000);
+  setInterval(updateCountdown, 1000);
+
+  try {
+    state.bootstrap = await invoke("get_app_state");
+    applyLanguage(state.bootstrap?.config?.language || "en");
+    el("status-text").textContent = t().ready;
+
+    if (!state.bootstrap.has_credentials) {
+      openLoginModal();
+      return;
+    }
+    const cached = await invoke("get_cached_views");
+    state.viewsByBill = cached;
+    renderActiveViews();
+
+    if (state.bootstrap.config.refresh_on_startup) {
+      await doRefresh();
+    }
+    setupAutoRefresh();
+  } catch (err) {
+    setStatus(false, `Startup error: ${err}`);
+  }
+}
+
+function bindEvents() {
+  el("bill-select").addEventListener("change", (e) => {
+    state.currentBillId = e.target.value;
+    renderActiveViews();
+  });
+
+  el("btn-refresh").addEventListener("click", () => doRefresh());
+  el("btn-info").addEventListener("click", openBillInfoModal);
+  el("btn-settings").addEventListener("click", () => openSettingsModal("general"));
+  el("modal-close").addEventListener("click", closeModal);
+  el("modal-backdrop").addEventListener("click", (e) => {
+    if (e.target === el("modal-backdrop")) closeModal();
+  });
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      el(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+
+  document.addEventListener("click", () => el("context-menu").classList.add("hidden"));
+  el("ctx-copy").addEventListener("click", () => {
+    if (!state.ctxTarget) return;
+    const b = state.ctxTarget;
+    const lines = [
+      "Blackout Details",
+      `Date: ${b.outage_date}${b.weekday ? ` (${b.weekday})` : ""}`,
+      `Start: ${b.outage_time}`,
+    ];
+    if (b.outage_stop_time) lines.push(`Stop: ${b.outage_stop_time}`);
+    if (b.reason_outage) lines.push(`Reason: ${b.reason_outage}`);
+    if (b.address) lines.push(`Address: ${b.address}`);
+    if (b.registrar) lines.push(`Registrar: ${b.registrar}`);
+    navigator.clipboard.writeText(lines.join("\n"));
+    el("status-text").textContent = t().copied;
+  });
+}
+
+let autoRefreshTimer = null;
+function setupAutoRefresh() {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  const mins = state.bootstrap?.config?.auto_check_interval || 60;
+  autoRefreshTimer = setInterval(() => doRefresh(), mins * 60 * 1000);
+}
+
+async function refreshToday() {
+  try {
+    const info = await invoke("get_today_info");
+    el("today-label").textContent = `${info.weekday}, ${info.jalali}`;
+    el("today-label").title = `Jalali: ${info.weekday}, ${info.jalali}\nGregorian: ${info.gregorian}`;
+  } catch (_) {}
+}
+
+async function doRefresh() {
+  const btn = el("btn-refresh");
+  btn.disabled = true;
+  el("status-text").textContent = t().fetching;
+  try {
+    const res = await invoke("refresh_all");
+    if (res.token_expired) {
+      setStatus(false, t().sessionExpired);
+      openLoginModal();
+      return;
+    }
+    state.bootstrap.config.bills = res.bills;
+    state.viewsByBill = res.by_bill;
+    renderBillsDropdown();
+    renderActiveViews();
+
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    state.lastRefreshText = now;
+    if (res.errors && res.errors.length > 0) {
+      setStatus(false, `${res.errors[0]}`);
+      showErrorModal(
+        state.lang === "fa" ? "خطا در دریافت اطلاعات" : "Error Fetching Data",
+        res.errors.join("\n")
+      );
+    } else {
+      setStatus(true, `${t().lastUpdate} ${now}`);
+    }
+  } catch (err) {
+    setStatus(false, `${err}`);
+    showErrorModal(
+      state.lang === "fa" ? "خطا در دریافت اطلاعات" : "Error Fetching Data",
+      String(err)
+    );
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function setStatus(online, text) {
+  const dot = el("status-dot");
+  dot.className = `status-dot ${online ? "online" : "offline"}`;
+  dot.title = online ? "Online" : "Offline / Error";
+  el("status-text").textContent = text;
+}
+
+function renderBillsDropdown() {
+  const sel = el("bill-select");
+  const prev = state.currentBillId;
+  const bills = state.bootstrap?.config?.bills || [];
+  const dict = t();
+  sel.innerHTML = "";
+
+  const addOpt = (val, text) => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = text;
+    sel.appendChild(opt);
+  };
+
+  if (bills.length > 1) addOpt("__all__", dict.allBills);
+  for (const b of bills) {
+    const label = b.label
+      ? `${b.label}${b.city ? ` (${b.city})` : ""} - ${b.bill_id}`
+      : b.bill_id;
+    addOpt(b.bill_id, label);
+  }
+  addOpt("__others__", dict.others);
+
+  if ([...sel.options].some((o) => o.value === prev)) {
+    sel.value = prev;
+  } else if (sel.options.length > 0) {
+    sel.selectedIndex = 0;
+    state.currentBillId = sel.value;
+  }
+}
+
+function renderActiveViews() {
+  const view = state.viewsByBill[state.currentBillId] || { current: [], planned: [], history: [] };
+  renderBlackoutTable("table-planned", view.planned);
+  renderBlackoutTable("table-current", view.current);
+  renderBlackoutTable("table-history", view.history);
+  renderPrediction(view.history);
+  renderStatistics(view.history);
+  renderHeatmap(view.history);
+  computeNextBlackout();
+}
+
+const BASE_BLACKOUT_COL_KEYS = [
+  "outage_date",
+  "weekday",
+  "outage_time",
+  "outage_stop_time",
+  "reason_outage",
+  "reg_date",
+  "registrar",
+  "outage_number",
+  "address",
+];
+
+function billDisplayName(billId) {
+  if (!billId) return "—";
+  const b = (state.bootstrap?.config?.bills || []).find((x) => x.bill_id === billId);
+  return b ? (b.label || b.bill_id) : billId;
+}
+
+function renderBlackoutTable(tableId, rows) {
+  const table = el(tableId);
+  const dict = t();
+  const showBillCol = state.currentBillId === "__all__";
+  const colKeys = showBillCol
+    ? ["outage_date", "weekday", "bill_label", ...BASE_BLACKOUT_COL_KEYS.slice(2)]
+    : BASE_BLACKOUT_COL_KEYS;
+
+  const enriched = rows.map((r) => ({ ...r, bill_label: billDisplayName(r.bill_id) }));
+  const sort = state.sortState[tableId] || { key: "outage_date", dir: -1 };
+  const sorted = [...enriched].sort((a, b) => {
+    const av = String(a[sort.key] || "");
+    const bv = String(b[sort.key] || "");
+    return av.localeCompare(bv) * sort.dir;
+  });
+
+  let html = "<thead><tr>";
+  for (const k of colKeys) {
+    const arrow = sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : "";
+    html += `<th data-col="${k}">${dict.cols[k]}${arrow}</th>`;
+  }
+  html += "</tr></thead><tbody>";
+
+  if (sorted.length === 0) {
+    html += `<tr><td colspan="${colKeys.length}" class="empty-state">${dict.noBlackouts}</td></tr>`;
+  } else {
+    const now = Date.now();
+    for (let i = 0; i < sorted.length; i++) {
+      const r = sorted[i];
+      const isPastInHistory =
+        tableId === "table-history" &&
+        r.start_epoch_ms != null &&
+        r.start_epoch_ms + (r.duration_minutes || 0) * 60000 < now;
+      const rowClass = r.is_today && !isPastInHistory ? "today-row" : "";
+      html += `<tr class="${rowClass}" data-idx="${i}">`;
+      for (const k of colKeys) {
+        const val = escapeHtml(r[k] || "");
+        html += `<td title="${val}">${val}</td>`;
+      }
+      html += "</tr>";
+    }
+  }
+  html += "</tbody>";
+  table.innerHTML = html;
+
+  table.querySelectorAll("th").forEach((th) => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.col;
+      const cur = state.sortState[tableId];
+      const dir = cur && cur.key === k ? -cur.dir : 1;
+      state.sortState[tableId] = { key: k, dir };
+      renderBlackoutTable(tableId, rows);
+    });
+  });
+
+  table.querySelectorAll("tbody tr[data-idx]").forEach((tr) => {
+    tr.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      state.ctxTarget = sorted[Number(tr.dataset.idx)];
+      const menu = el("context-menu");
+      menu.style.left = `${e.clientX}px`;
+      menu.style.top = `${e.clientY}px`;
+      menu.classList.remove("hidden");
+    });
+  });
+}
+
+function computeNextBlackout() {
+  const now = Date.now();
+  const view = state.viewsByBill["__all__"] || state.viewsByBill[state.currentBillId];
+  const candidates = [...(view?.planned || []), ...(view?.current || [])]
+    .filter((b) => b.start_epoch_ms && b.start_epoch_ms > now)
+    .sort((a, b) => a.start_epoch_ms - b.start_epoch_ms);
+
+  const next = candidates[0]?.start_epoch_ms || null;
+  if (next !== state.nextBlackoutEpochMs) {
+    state.nextBlackoutEpochMs = next;
+    state.firedReminders.clear();
+  }
+  updateCountdown();
+}
+
+function updateCountdown() {
+  const dict = t();
+  if (!state.nextBlackoutEpochMs) {
+    el("countdown-label").textContent = dict.noUpcoming;
+    return;
+  }
+  const diffSec = Math.floor((state.nextBlackoutEpochMs - Date.now()) / 1000);
+  if (diffSec <= 0) {
+    el("countdown-label").textContent = dict.inProgress;
+    return;
+  }
+  const h = Math.floor(diffSec / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const s = diffSec % 60;
+  el("countdown-label").textContent = `${dict.nextIn} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+
+  const cfg = state.bootstrap?.config;
+  if (cfg && !cfg.notifications_muted) {
+    for (const mins of cfg.notification_reminders || [30]) {
+      if (diffSec <= mins * 60 && !state.firedReminders.has(mins)) {
+        state.firedReminders.add(mins);
+        invoke("send_notification", {
+          title: dict.notifTitle,
+          body: dict.notifBody(Math.max(1, Math.round(diffSec / 60))),
+        });
+      }
+    }
+  }
+}
+
+function renderPrediction(history) {
+  const dict = t();
+  const summaryEl = el("prediction-summary");
+  const table = el("table-prediction");
+  if (!history || history.length === 0) {
+    summaryEl.textContent = dict.predEmpty;
+    table.innerHTML = "";
+    return;
+  }
+
+  const patterns = new Map();
+  for (const b of history) {
+    if (!b.weekday || !b.outage_time) continue;
+    const hour = parseInt(b.outage_time.split(":")[0], 10);
+    if (Number.isNaN(hour)) continue;
+    const key = `${b.weekday}|${hour}`;
+    if (!patterns.has(key)) {
+      patterns.set(key, { weekday: b.weekday, hour, count: 0, durations: [] });
+    }
+    const p = patterns.get(key);
+    p.count += 1;
+    if (b.duration_minutes != null) p.durations.push(b.duration_minutes);
+  }
+
+  const list = [...patterns.values()].sort((a, b) => b.count - a.count);
+  const top = list[0];
+  if (top) {
+    summaryEl.innerHTML = `<strong>${dict.predMostLikely}</strong> ${top.weekday} — <strong>${String(top.hour).padStart(2, "0")}:00</strong> (${top.count} ${dict.predOccurrences})`;
+  }
+
+  const total = history.length;
+  let html = `<thead><tr>${dict.predCols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  for (const p of list.slice(0, 20)) {
+    const avgDur = p.durations.length
+      ? `${Math.round(p.durations.reduce((a, c) => a + c, 0) / p.durations.length)} min`
+      : "—";
+    const conf = `${Math.min(99, Math.round((p.count / total) * 100 * 2))}%`;
+    html += `<tr><td>${p.weekday}</td><td>${String(p.hour).padStart(2, "0")}:00 – ${String((p.hour + 1) % 24).padStart(2, "0")}:00</td><td>${p.count}</td><td>${avgDur}</td><td>${conf}</td></tr>`;
+  }
+  html += "</tbody>";
+  table.innerHTML = html;
+}
+
+function renderStatistics(history) {
+  const dict = t();
+  const cards = el("stats-cards");
+  const details = el("stats-details");
+  if (!history || history.length === 0) {
+    cards.innerHTML = `<div class="stat-card"><div class="stat-val">0</div><div class="stat-lbl">${dict.statTotal}</div></div>`;
+    details.innerHTML = "";
+    return;
+  }
+
+  const totalMins = history.reduce((sum, b) => sum + (b.duration_minutes || 0), 0);
+  const withDur = history.filter((b) => b.duration_minutes != null).length;
+  const avgMins = withDur ? Math.round(totalMins / withDur) : 0;
+
+  const wdayCounts = {};
+  const hourCounts = {};
+  for (const b of history) {
+    if (b.weekday) wdayCounts[b.weekday] = (wdayCounts[b.weekday] || 0) + 1;
+    if (b.outage_time) {
+      const h = b.outage_time.split(":")[0].padStart(2, "0") + ":00";
+      hourCounts[h] = (hourCounts[h] || 0) + 1;
+    }
+  }
+  const topDays = Object.entries(wdayCounts).sort((a, b) => b[1] - a[1]);
+  const topHours = Object.entries(hourCounts).sort((a, b) => b[1] - a[1]);
+
+  cards.innerHTML = `
+    <div class="stat-card"><div class="stat-val">${history.length}</div><div class="stat-lbl">${dict.statTotal}</div></div>
+    <div class="stat-card"><div class="stat-val">${(totalMins / 60).toFixed(1)}h</div><div class="stat-lbl">${dict.statDuration}</div></div>
+    <div class="stat-card"><div class="stat-val">${avgMins} min</div><div class="stat-lbl">${dict.statAvg}</div></div>
+    <div class="stat-card"><div class="stat-val">${topDays[0]?.[0] || "—"}</div><div class="stat-lbl">${dict.statMost}</div></div>
+  `;
+
+  const makeBars = (title, items) => {
+    const max = items[0]?.[1] || 1;
+    return `<div class="stats-box"><h4>${title}</h4>${items
+      .slice(0, 5)
+      .map(
+        ([k, v]) =>
+          `<div class="bar-row"><span class="bar-label">${k}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max) * 100}%"></div></div><span>${v}</span></div>`
+      )
+      .join("")}</div>`;
+  };
+  details.innerHTML = makeBars(dict.statTopDays, topDays) + makeBars(dict.statTopHours, topHours);
+}
+
+function renderHeatmap(history) {
+  const dict = t();
+  const grid = el("heatmap-grid");
+  const matrix = Array.from({ length: 7 }, () => Array(24).fill(0));
+  let maxVal = 0;
+
+  for (const b of history || []) {
+    const wIdx = WEEKDAYS_FA.indexOf(b.weekday);
+    const hour = parseInt((b.outage_time || "").split(":")[0], 10);
+    if (wIdx >= 0 && hour >= 0 && hour < 24) {
+      matrix[wIdx][hour] += 1;
+      if (matrix[wIdx][hour] > maxVal) maxVal = matrix[wIdx][hour];
+    }
+  }
+
+  let html = "<div></div>";
+  for (let h = 0; h < 24; h++) html += `<div class="hm-head">${h}</div>`;
+
+  for (let w = 0; w < 7; w++) {
+    html += `<div class="hm-row-label">${WEEKDAYS_FA[w]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const val = matrix[w][h];
+      const bg = heatColor(val, maxVal);
+      html += `<div class="hm-cell" style="background:${bg}" title="${WEEKDAYS_FA[w]} ${h}:00 — ${val} ${dict.hmUnit}">${val > 0 ? val : ""}</div>`;
+    }
+  }
+  grid.innerHTML = html;
+}
+
+function heatColor(val, max) {
+  if (val === 0 || max === 0) return "var(--surface-alt)";
+  const r = val / max;
+  if (r < 0.25) return "#22c55e";
+  if (r < 0.5) return "#eab308";
+  if (r < 0.75) return "#f97316";
+  return "#ef4444";
+}
+
+function openModal(title, html) {
+  el("modal-title").textContent = title;
+  el("modal-body").innerHTML = html;
+  el("modal-backdrop").classList.remove("hidden");
+}
+
+function showErrorModal(title, message) {
+  const isFa = state.lang === "fa";
+  openModal(
+    title || (isFa ? "خطا" : "Error"),
+    `
+    <div style="background:rgba(220,38,38,0.08);border:1px solid var(--danger);border-radius:8px;padding:12px;color:var(--text);white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5">${escapeHtml(message)}</div>
+    <div class="row-gap" style="justify-content:flex-end">
+      <button id="btn-err-ok" class="btn btn-primary">${isFa ? "تایید" : "OK"}</button>
+    </div>
+    `
+  );
+  el("btn-err-ok").addEventListener("click", closeModal);
+}
+
+function closeModal() {
+  el("modal-backdrop").classList.add("hidden");
+}
+
+async function openBillInfoModal() {
+  const dict = t();
+  const bills = state.bootstrap?.config?.bills || [];
+  let billId = state.currentBillId;
+  if (billId === "__all__" || billId === "__others__") billId = bills[0]?.bill_id || "";
+  if (!billId) {
+    openModal(dict.billDetails, `<p>${dict.noBill}</p>`);
+    return;
+  }
+  openModal(dict.billDetails, `<p>${dict.loading}</p>`);
+  try {
+    const data = await invoke("get_power_bill_data", { billId });
+    const rows = Object.entries(data)
+      .map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(String(v ?? ""))}</td></tr>`)
+      .join("");
+    el("modal-body").innerHTML = `<div class="table-wrap"><table class="data-table"><tbody>${rows}</tbody></table></div>`;
+  } catch (err) {
+    el("modal-body").innerHTML = `<p style="color:var(--danger)">${escapeHtml(String(err))}</p>`;
+  }
+}
+
+function openLoginModal() {
+  const dict = t();
+  openModal(
+    dict.signInTitle,
+    `
+    <div class="form-group">
+      <label>${dict.mobileLbl}</label>
+      <div class="row-gap">
+        <input id="login-mobile" class="form-input" style="flex:1" placeholder="09123456789" value="${escapeHtml(state.bootstrap?.config?.mobile_number || "")}" />
+        <button id="btn-send-otp" class="btn btn-primary">${dict.sendSms}</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>${dict.codeLbl}</label>
+      <div class="row-gap">
+        <input id="login-code" class="form-input" style="flex:1" placeholder="12345" />
+        <button id="btn-verify-otp" class="btn btn-primary">${dict.verifySignIn}</button>
+      </div>
+    </div>
+    <div id="login-msg" style="font-size:12px;color:var(--text-muted)"></div>
+    <div class="settings-section">
+      <strong>${dict.orManual}</strong>
+      <input id="manual-bill" class="form-input" placeholder="Bill ID" />
+      <input id="manual-token" class="form-input" placeholder="Bearer Token" />
+      <button id="btn-manual-save" class="btn">${dict.saveManual}</button>
+    </div>
+  `
+  );
+
+  el("btn-send-otp").addEventListener("click", async () => {
+    const mobile = el("login-mobile").value.trim();
+    el("login-msg").textContent = dict.loading;
+    try {
+      await invoke("send_otp", { mobile });
+      el("login-msg").textContent = "SMS sent!";
+    } catch (err) {
+      el("login-msg").textContent = `Error: ${err}`;
+    }
+  });
+
+  el("btn-verify-otp").addEventListener("click", async () => {
+    const mobile = el("login-mobile").value.trim();
+    const code = el("login-code").value.trim();
+    el("login-msg").textContent = dict.loading;
+    try {
+      state.bootstrap = await invoke("verify_otp", { mobile, code });
+      closeModal();
+      renderBillsDropdown();
+      await doRefresh();
+      setupAutoRefresh();
+    } catch (err) {
+      el("login-msg").textContent = `Error: ${err}`;
+    }
+  });
+
+  el("btn-manual-save").addEventListener("click", async () => {
+    const billId = el("manual-bill").value.trim();
+    const token = el("manual-token").value.trim();
+    if (!billId || !token) return;
+    state.bootstrap = await invoke("save_manual_credentials", {
+      token,
+      bills: [{ bill_id: billId, label: "", city: "", address: "", saapa_id: null }],
+      mobile: el("login-mobile").value.trim(),
+    });
+    closeModal();
+    renderBillsDropdown();
+    await doRefresh();
+    setupAutoRefresh();
+  });
+}
+
+async function openSettingsModal(activePage = "general") {
+  const cfg = state.bootstrap?.config;
+  const dict = t();
+  const isFa = state.lang === "fa";
+  const winStartup = Boolean(state.winStartup);
+  const jwtExp = state.bootstrap?.jwt_info?.exp_epoch_secs;
+  const jwtText = jwtExp
+    ? new Date(jwtExp * 1000).toLocaleString()
+    : isFa ? "نامشخص / توکن دستی" : "Unknown / Manual token";
+
+  const billsHtml = (cfg.bills || [])
+    .map(
+      (b, idx) =>
+        `<div class="settings-row">
+          <span><strong>${escapeHtml(b.label || b.bill_id)}</strong> <span class="settings-hint">(${escapeHtml(b.bill_id)})</span></span>
+          <div class="row-gap">
+            <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up">↑</button>
+            <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === (cfg.bills.length - 1) ? "disabled" : ""} title="Move Down">↓</button>
+            <button class="btn btn-edit-bill" data-id="${escapeHtml(b.bill_id)}" data-lbl="${escapeHtml(b.label || "")}">${isFa ? "ویرایش" : "Edit"}</button>
+            <button class="btn btn-danger btn-rm-bill" data-id="${escapeHtml(b.bill_id)}">${dict.remove}</button>
+          </div>
+        </div>`
+    )
+    .join("");
+
+  const billOptions = (cfg.bills || [])
+    .map((b) => `<option value="${escapeHtml(b.bill_id)}">${escapeHtml(b.label || b.bill_id)}</option>`)
+    .join("");
+
+  const navItems = isFa
+    ? [
+        ["general", "⚙️", "عمومی"],
+        ["bills", "📄", "قبض‌ها"],
+        ["refresh", "🔄", "بروزرسانی"],
+        ["notif", "🔔", "اعلان‌ها"],
+        ["history", "🕘", "تاریخچه"],
+        ["calendar", "📅", "تقویم"],
+        ["logs", "📜", "گزارش‌ها"],
+        ["account", "🔐", "حساب کاربری"],
+        ["about", "ℹ️", "درباره و بروزرسانی"],
+      ]
+    : [
+        ["general", "⚙️", "General"],
+        ["bills", "📄", "Bills"],
+        ["refresh", "🔄", "Refresh"],
+        ["notif", "🔔", "Notifications"],
+        ["history", "🕘", "History"],
+        ["calendar", "📅", "Calendar"],
+        ["logs", "📜", "Logs"],
+        ["account", "🔐", "Account"],
+        ["about", "ℹ️", "About & Updates"],
+      ];
+
+  const navHtml = navItems
+    .map(
+      ([id, icon, lbl]) =>
+        `<button class="settings-nav-btn ${activePage === id ? "active" : ""}" data-page="${id}"><span>${icon}</span><span>${lbl}</span></button>`
+    )
+    .join("");
+
+  openModal(
+    dict.settingsTitle,
+    `
+    <div class="settings-layout">
+      <div class="settings-nav">${navHtml}</div>
+      <div class="settings-content">
+        <!-- General -->
+        <div class="settings-page ${activePage === "general" ? "active" : ""}" data-page="general">
+          <div class="settings-page-title">${isFa ? "تنظیمات عمومی" : "General"}</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div>
+                <strong>${dict.language}</strong>
+                <div class="settings-hint">${isFa ? "انتخاب زبان و جهت نمایش برنامه" : "Choose interface language and layout direction"}</div>
+              </div>
+              <select id="set-lang" class="form-input" style="width:160px">
+                <option value="en" ${state.lang === "en" ? "selected" : ""}>English</option>
+                <option value="fa" ${state.lang === "fa" ? "selected" : ""}>فارسی (Persian)</option>
+              </select>
+            </div>
+          </div>
+          <div class="settings-card">
+            <strong>${isFa ? "اجرای خودکار و سینی سیستم" : "Startup & System Tray"}</strong>
+            <label class="checkbox-row"><input id="set-win-startup" type="checkbox" ${winStartup ? "checked" : ""} /> ${isFa ? "اجرای خودکار هنگام بالا آمدن ویندوز" : "Launch on Windows startup"}</label>
+            <label class="checkbox-row"><input id="set-minimized" type="checkbox" ${cfg.start_minimized ? "checked" : ""} /> ${dict.startMin}</label>
+            <label class="checkbox-row"><input id="set-balloon" type="checkbox" ${cfg.tray_balloon ? "checked" : ""} /> ${isFa ? "نمایش اعلان سینی سیستم هنگام شروع" : "Show tray balloon on startup"}</label>
+          </div>
+        </div>
+
+        <!-- Bills -->
+        <div class="settings-page ${activePage === "bills" ? "active" : ""}" data-page="bills">
+          <div class="settings-row">
+            <div class="settings-page-title">${isFa ? "مدیریت قبض‌ها" : "Manage Bills"}</div>
+            <button id="btn-sync-bills" class="btn">${isFa ? "همگام‌سازی از ساپا" : "Sync from Saapa"}</button>
+          </div>
+          <div id="bills-list-card" class="settings-card"></div>
+          <div class="settings-card">
+            <strong>${isFa ? "افزودن قبض جدید" : "Add New Bill"}</strong>
+            <div class="row-gap">
+              <input id="new-bill-id" class="form-input" placeholder="Bill ID" style="flex:1" />
+              <input id="new-bill-lbl" class="form-input" placeholder="${isFa ? "نام دلخواه (مثلاً خانه)" : "Label (e.g. Home)"}" style="flex:1" />
+              <button id="btn-add-bill" class="btn btn-primary">${dict.add}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Refresh -->
+        <div class="settings-page ${activePage === "refresh" ? "active" : ""}" data-page="refresh">
+          <div class="settings-page-title">${isFa ? "بروزرسانی خودکار" : "Refresh"}</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label>${dict.autoRefreshMin}</label>
+              <input id="set-interval" type="number" min="1" class="form-input" style="width:90px" value="${cfg.auto_check_interval}" />
+            </div>
+            <label class="checkbox-row"><input id="set-startup" type="checkbox" ${cfg.refresh_on_startup ? "checked" : ""} /> ${dict.refreshStartup}</label>
+            <label class="checkbox-row"><input id="set-reconnect" type="checkbox" ${cfg.refresh_on_reconnect ? "checked" : ""} /> ${isFa ? "بروزرسانی هنگام اتصال مجدد اینترنت" : "Refresh on network reconnect"}</label>
+            <label class="checkbox-row"><input id="set-focus" type="checkbox" ${cfg.refresh_on_focus ? "checked" : ""} /> ${isFa ? "بروزرسانی هنگام باز کردن پنجره" : "Refresh on window focus"}</label>
+            <div class="settings-hint">${isFa ? "آخرین بروزرسانی:" : "Last refresh:"} <strong>${escapeHtml(state.lastRefreshText || (isFa ? "هنوز انجام نشده" : "Not yet"))}</strong></div>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="settings-page ${activePage === "notif" ? "active" : ""}" data-page="notif">
+          <div class="settings-page-title">${isFa ? "اعلان‌ها و هشدارها" : "Notifications"}</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label><strong>${isFa ? "محدوده:" : "Scope:"}</strong></label>
+              <select id="notif-bill-scope" class="form-input" style="width:200px">
+                <option value="__global__">${isFa ? "سراسری (همه قبض‌ها)" : "Global (All Bills)"}</option>
+                ${billOptions}
+              </select>
+            </div>
+            <div class="settings-row">
+              <div>
+                <label><strong>${dict.remindersMin}</strong></label>
+                <div class="settings-hint">${isFa ? "مثال: 30, 15, 5 (خالی = بدون اعلان برای این قبض)" : "e.g. 30, 15, 5 (empty = none for bill)"}</div>
+              </div>
+              <input id="set-reminders" class="form-input" style="width:160px" value="${(cfg.notification_reminders || [30]).join(", ")}" />
+            </div>
+            <label class="checkbox-row"><input id="set-muted" type="checkbox" ${cfg.notifications_muted ? "checked" : ""} /> ${dict.muteNotif}</label>
+            <div><button id="btn-test-notif" class="btn">${isFa ? "ارسال اعلان آزمایشی" : "Send Test Notification"}</button></div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="settings-page ${activePage === "history" ? "active" : ""}" data-page="history">
+          <div class="settings-page-title">${isFa ? "تاریخچه و پیش‌بینی" : "History & Prediction"}</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label>${isFa ? "تعداد رکورد برای پیش‌بینی (0 = همه):" : "Prediction history limit (0 = all):"}</label>
+              <input id="set-pred-limit" type="number" min="0" class="form-input" style="width:90px" value="${cfg.prediction_history_limit ?? 100}" />
+            </div>
+            <div class="row-gap">
+              <button id="btn-export-hist" class="btn">${dict.exportHistory}</button>
+              <label class="btn" style="cursor:pointer">${isFa ? "ورود تاریخچه (JSON)" : "Import JSON"}<input id="inp-import-hist" type="file" accept=".json" hidden /></label>
+              <button id="btn-clear-hist" class="btn btn-danger">${isFa ? "پاک کردن کل تاریخچه" : "Clear All History"}</button>
+            </div>
+          </div>
+          <div class="settings-card">
+            <strong>${isFa ? "تاریخچه بر اساس قبض" : "Per-Bill History"}</strong>
+            <div class="row-gap">
+              <select id="hist-bill-sel" class="form-input" style="flex:1">${billOptions}</select>
+              <button id="btn-exp-bill-hist" class="btn">${isFa ? "خروجی قبض" : "Export Bill"}</button>
+              <button id="btn-clr-bill-hist" class="btn btn-danger">${isFa ? "حذف تاریخچه قبض" : "Clear Bill"}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calendar -->
+        <div class="settings-page ${activePage === "calendar" ? "active" : ""}" data-page="calendar">
+          <div class="settings-page-title">${isFa ? "خروجی تقویم" : "Calendar Export"} (.ics)</div>
+          <div class="settings-card">
+            <div class="row-gap">
+              <select id="cal-scope" class="form-input" style="flex:1">
+                <option value="planned">${isFa ? "قطعی‌های برنامه‌ریزی شده" : "Planned Blackouts"}</option>
+                <option value="history">${isFa ? "کل تاریخچه" : "All History"}</option>
+              </select>
+              <select id="cal-bill" class="form-input" style="flex:1">
+                <option value="__all__">${dict.allBills}</option>
+                ${billOptions}
+              </select>
+            </div>
+            <div class="row-gap">
+              <label>${isFa ? "یادآور (دقیقه قبل):" : "Reminder (min before):"}</label>
+              <input id="cal-rem" type="number" min="0" class="form-input" style="width:80px" value="15" />
+              <button id="btn-export-ics" class="btn btn-primary">${isFa ? "خروجی فایل .ics" : "Export .ics File"}</button>
+            </div>
+            <div class="row-gap">
+              <button class="btn" onclick="window.__TAURI__.core.invoke('open_external_url',{url:'https://calendar.google.com/calendar/u/0/r/settings/export'})">Google Calendar</button>
+              <button class="btn" onclick="window.__TAURI__.core.invoke('open_external_url',{url:'https://outlook.live.com/calendar/0/addcalendar'})">Outlook</button>
+              <button class="btn" onclick="window.__TAURI__.core.invoke('open_external_url',{url:'https://www.icloud.com/calendar/'})">Apple Calendar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs -->
+        <div class="settings-page ${activePage === "logs" ? "active" : ""}" data-page="logs">
+          <div class="settings-page-title">${isFa ? "گزارش‌های برنامه" : "Application Logs"}</div>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label class="checkbox-row"><input id="set-logging" type="checkbox" ${cfg.logging_enabled ? "checked" : ""} /> ${isFa ? "فعال‌سازی ذخیره گزارش در فایل" : "Enable file logging"}</label>
+              <div class="row-gap">
+                <button id="btn-refresh-logs" class="btn">${isFa ? "بروزرسانی" : "Refresh"}</button>
+                <button id="btn-clear-logs" class="btn btn-danger">${isFa ? "پاک کردن" : "Clear"}</button>
+              </div>
+            </div>
+            <textarea id="logs-viewer" class="form-input" readonly style="height:170px;font-family:Consolas,monospace;font-size:11.5px;resize:none"></textarea>
+          </div>
+        </div>
+
+        <!-- Account -->
+        <div class="settings-page ${activePage === "account" ? "active" : ""}" data-page="account">
+          <div class="settings-page-title">${isFa ? "حساب کاربری" : "Account"}</div>
+          <div class="settings-card">
+            <div class="settings-hint">${isFa ? "انقضای توکن:" : "Token expiration:"} <strong>${escapeHtml(jwtText)}</strong></div>
+            <div><button id="btn-relogin" class="btn btn-primary">${dict.relogin}</button></div>
+          </div>
+        </div>
+
+        <!-- About & Updates -->
+        <div class="settings-page ${activePage === "about" ? "active" : ""}" data-page="about">
+          <div class="settings-page-title">${isFa ? "درباره و بروزرسانی" : "About & Updates"}</div>
+          <div class="settings-card">
+            <div><strong>BargheMaa v${escapeHtml(state.bootstrap.version)}</strong></div>
+            <div class="settings-hint">${isFa ? "منبع داده: سرویس ساپا (Saapa API)" : "Data source: Saapa API"}</div>
+            <div class="row-gap">
+              <button id="btn-check-update" class="btn btn-primary">${dict.checkUpdates}</button>
+            </div>
+            <div id="update-status" class="settings-hint"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row-gap" style="justify-content:flex-end;border-top:1px solid var(--border);padding-top:12px">
+      <button id="btn-cancel-settings" class="btn">${isFa ? "بستن" : "Close"}</button>
+      <button id="btn-save-settings" class="btn btn-primary">${dict.saveSettings}</button>
+    </div>
+  `
+  );
+
+  let logsLoaded = false;
+  const loadLogs = async () => {
+    const viewer = el("logs-viewer");
+    if (!viewer) return;
+    viewer.value = dict.loading;
+    const text = await invoke("get_logs").catch(() => "");
+    viewer.value = text || (isFa ? "گزارشی ثبت نشده است." : "No logs yet.");
+    logsLoaded = true;
+  };
+
+  document.querySelectorAll(".settings-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".settings-nav-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".settings-page").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelector(`.settings-page[data-page="${btn.dataset.page}"]`).classList.add("active");
+      if (btn.dataset.page === "logs" && !logsLoaded) {
+        loadLogs();
+      }
+    });
+  });
+
+  const renderBillsSettingsList = (loadingText = null) => {
+    const card = el("bills-list-card");
+    if (!card) return;
+    if (loadingText) {
+      card.innerHTML = `<span class="settings-hint">${escapeHtml(loadingText)}</span>`;
+      return;
+    }
+    const list = state.bootstrap.config.bills || [];
+    if (list.length === 0) {
+      card.innerHTML = `<span class="settings-hint">${dict.noBills}</span>`;
+      return;
+    }
+    card.innerHTML = list
+      .map(
+        (b, idx) =>
+          `<div class="settings-row">
+            <span><strong>${escapeHtml(b.label || b.bill_id)}</strong> <span class="settings-hint">(${escapeHtml(b.bill_id)})</span></span>
+            <div class="row-gap">
+              <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up">↑</button>
+              <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === list.length - 1 ? "disabled" : ""} title="Move Down">↓</button>
+              <button class="btn btn-edit-bill" data-id="${escapeHtml(b.bill_id)}" data-lbl="${escapeHtml(b.label || "")}">${isFa ? "ویرایش" : "Edit"}</button>
+              <button class="btn btn-danger btn-rm-bill" data-id="${escapeHtml(b.bill_id)}">${dict.remove}</button>
+            </div>
+          </div>`
+      )
+      .join("");
+
+    card.querySelectorAll(".btn-rm-bill").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        renderBillsSettingsList(dict.loading);
+        state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
+        renderBillsDropdown();
+        renderBillsSettingsList();
+      });
+    });
+
+    card.querySelectorAll(".btn-edit-bill").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const newLbl = prompt(isFa ? "نام جدید قبض:" : "New bill label:", btn.dataset.lbl || "");
+        if (newLbl === null) return;
+        renderBillsSettingsList(dict.loading);
+        state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
+        renderBillsDropdown();
+        renderBillsSettingsList();
+      });
+    });
+
+    const moveBill = async (idx, delta) => {
+      const arr = [...(state.bootstrap.config.bills || [])];
+      const target = idx + delta;
+      if (target < 0 || target >= arr.length) return;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      renderBillsSettingsList(dict.loading);
+      state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
+      renderBillsDropdown();
+      renderBillsSettingsList();
+    };
+    card.querySelectorAll(".btn-up-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), -1)));
+    card.querySelectorAll(".btn-dn-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), 1)));
+  };
+
+  renderBillsSettingsList();
+
+  // Load Windows startup registry state asynchronously so the modal opens instantly.
+  invoke("get_windows_startup")
+    .then((enabled) => {
+      state.winStartup = Boolean(enabled);
+      const cb = el("set-win-startup");
+      if (cb) cb.checked = state.winStartup;
+    })
+    .catch(() => {});
+
+  // Live language preview & save when user switches language in General.
+  el("set-lang").addEventListener("change", async (e) => {
+    const newLang = e.target.value;
+    applyLanguage(newLang);
+    state.bootstrap.config.language = newLang;
+    await invoke("save_settings", {
+      settings: {
+        ...state.bootstrap.config,
+        github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
+        language: newLang,
+      },
+    }).catch(() => {});
+    openSettingsModal("general");
+  });
+
+  el("btn-cancel-settings").addEventListener("click", closeModal);
+
+  el("btn-sync-bills").addEventListener("click", async () => {
+    renderBillsSettingsList(isFa ? "در حال دریافت قبض‌ها از ساپا..." : "Loading bills from Saapa...");
+    try {
+      state.bootstrap.config.bills = await invoke("sync_bills_from_saapa");
+      renderBillsDropdown();
+      renderBillsSettingsList();
+    } catch (err) {
+      renderBillsSettingsList();
+      showErrorModal(isFa ? "خطا در همگام‌سازی" : "Sync Failed", String(err));
+    }
+  });
+
+  el("btn-add-bill").addEventListener("click", async () => {
+    const billId = el("new-bill-id").value.trim();
+    const label = el("new-bill-lbl").value.trim();
+    if (!billId) return;
+    renderBillsSettingsList(dict.loading);
+    try {
+      state.bootstrap.config.bills = await invoke("add_bill", { billId, label });
+      el("new-bill-id").value = "";
+      el("new-bill-lbl").value = "";
+      renderBillsDropdown();
+      renderBillsSettingsList();
+    } catch (err) {
+      renderBillsSettingsList();
+      showErrorModal(isFa ? "خطا در افزودن قبض" : "Add Bill Failed", String(err));
+    }
+  });
+
+  const perBillDraft = { ...(cfg.per_bill_reminders || {}) };
+  let activeNotifScope = "__global__";
+  el("notif-bill-scope").addEventListener("change", (e) => {
+    const raw = el("set-reminders").value.split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n) && n >= 0);
+    if (activeNotifScope === "__global__") {
+      cfg.notification_reminders = raw.length ? raw : [30];
+    } else {
+      perBillDraft[activeNotifScope] = raw;
+    }
+    activeNotifScope = e.target.value;
+    if (activeNotifScope === "__global__") {
+      el("set-reminders").value = (cfg.notification_reminders || [30]).join(", ");
+    } else {
+      el("set-reminders").value = (perBillDraft[activeNotifScope] || cfg.notification_reminders || [30]).join(", ");
+    }
+  });
+
+  el("btn-exp-bill-hist")?.addEventListener("click", async () => {
+    const bid = el("hist-bill-sel").value;
+    if (!bid) return;
+    const json = await invoke("export_history_json", { billId: bid });
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `BargheMaaHistory_${bid}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  el("btn-clr-bill-hist")?.addEventListener("click", async () => {
+    const bid = el("hist-bill-sel").value;
+    if (!bid) return;
+    await invoke("clear_bill_history", { billId: bid });
+    state.viewsByBill = await invoke("get_cached_views");
+    renderActiveViews();
+  });
+
+  el("btn-refresh-logs").addEventListener("click", loadLogs);
+  el("btn-clear-logs").addEventListener("click", async () => {
+    await invoke("clear_logs").catch(() => {});
+    loadLogs();
+  });
+
+  el("btn-test-notif").addEventListener("click", () => invoke("test_notification"));
+
+  el("btn-export-hist").addEventListener("click", async () => {
+    const json = await invoke("export_history_json", { billId: null });
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "BargheMaaHistory.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  el("inp-import-hist").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const added = await invoke("import_history_json", { rawJson: await file.text(), billId: null });
+      state.viewsByBill = await invoke("get_cached_views");
+      renderActiveViews();
+      alert(`Imported ${added} new entries.`);
+    } catch (err) {
+      showErrorModal(isFa ? "خطا در ورود فایل" : "Import Failed", String(err));
+    }
+  });
+
+  el("btn-clear-hist").addEventListener("click", async () => {
+    await invoke("clear_history");
+    state.viewsByBill = await invoke("get_cached_views");
+    renderActiveViews();
+    alert("History cleared.");
+  });
+
+  el("btn-export-ics").addEventListener("click", async () => {
+    const ics = await invoke("export_ics", {
+      scope: el("cal-scope").value,
+      billId: el("cal-bill").value,
+      reminderMins: parseInt(el("cal-rem").value, 10) || 15,
+    });
+    const blob = new Blob([ics], { type: "text/calendar" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "barghemaa_blackouts.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  el("btn-relogin").addEventListener("click", () => {
+    closeModal();
+    openLoginModal();
+  });
+
+  el("btn-save-settings").addEventListener("click", async () => {
+    const rawRem = el("set-reminders")
+      .value.split(",")
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => !Number.isNaN(n) && n >= 0);
+
+    if (activeNotifScope === "__global__") {
+      cfg.notification_reminders = rawRem.length ? rawRem : [30];
+    } else {
+      perBillDraft[activeNotifScope] = rawRem;
+    }
+
+    const newLang = el("set-lang").value;
+    await invoke("set_windows_startup", { enabled: el("set-win-startup").checked }).catch(() => {});
+
+    state.bootstrap.config = await invoke("save_settings", {
+      settings: {
+        auto_check_interval: Math.max(1, parseInt(el("set-interval").value, 10) || 60),
+        refresh_on_startup: el("set-startup").checked,
+        refresh_on_focus: el("set-focus").checked,
+        refresh_on_reconnect: el("set-reconnect").checked,
+        notification_reminders: cfg.notification_reminders || [30],
+        notifications_muted: el("set-muted").checked,
+        start_minimized: el("set-minimized").checked,
+        tray_balloon: el("set-balloon").checked,
+        prediction_history_limit: Math.max(0, parseInt(el("set-pred-limit").value, 10) || 0),
+        logging_enabled: el("set-logging").checked,
+        per_bill_reminders: perBillDraft,
+        github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
+        language: newLang,
+      },
+    });
+    applyLanguage(newLang);
+    setupAutoRefresh();
+    closeModal();
+  });
+
+  el("btn-check-update").addEventListener("click", async () => {
+    const out = el("update-status");
+    out.textContent = dict.checking;
+    try {
+      const info = await invoke("check_updates");
+      if (!info.available) {
+        out.textContent = `${dict.upToDate} (${info.latest_version || info.current_version}).`;
+      } else {
+        out.innerHTML = `${dict.newVersion} <strong>${escapeHtml(info.latest_version)}</strong> `;
+        if (info.download_url && info.asset_name) {
+          const btn = document.createElement("button");
+          btn.className = "btn btn-primary";
+          btn.textContent = dict.downloadUpdate;
+          btn.onclick = async () => {
+            out.textContent = dict.loading;
+            await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+          };
+          out.appendChild(btn);
+        } else if (info.html_url) {
+          const link = document.createElement("button");
+          link.className = "btn";
+          link.textContent = dict.openRelease;
+          link.onclick = () => invoke("open_external_url", { url: info.html_url });
+          out.appendChild(link);
+        }
+      }
+    } catch (err) {
+      out.textContent = `${err}`;
+    }
+  });
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", init);

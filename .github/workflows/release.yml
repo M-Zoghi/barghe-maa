@@ -1,0 +1,42 @@
+name: Release BargheMaa
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            barghemaa-rs/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('barghemaa-rs/Cargo.lock') }}
+
+      - name: Build release executable
+        working-directory: barghemaa-rs
+        run: cargo build --release
+
+      - name: Create GitHub Release & upload barghemaa.exe
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: barghemaa-rs/target/release/barghemaa.exe
+          generate_release_notes: true

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barghe Maa</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="toolbar">
+      <label class="toolbar-label" for="bill-select">Bill:</label>
+      <select id="bill-select" class="bill-select"></select>
+      <div class="toolbar-actions">
+        <button id="btn-info" class="icon-btn" title="View power bill details">ℹ️</button>
+        <button id="btn-refresh" class="icon-btn" title="Refresh now">🔄</button>
+        <button id="btn-settings" class="icon-btn" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Tab Bar with Far-Right Current Date -->
+    <nav class="tab-bar">
+      <div class="tabs-list" role="tablist">
+        <button class="tab-btn active" data-tab="planned">Planned</button>
+        <button class="tab-btn" data-tab="current">Current</button>
+        <button class="tab-btn" data-tab="history">History</button>
+        <button class="tab-btn" data-tab="prediction">Prediction</button>
+        <button class="tab-btn" data-tab="statistics">Statistics</button>
+        <button class="tab-btn" data-tab="heatmap">Heatmap</button>
+      </div>
+      <div id="today-label" class="today-label" title=""></div>
+    </nav>
+
+    <!-- Main Tab Panels -->
+    <main class="tab-panels">
+      <section id="tab-planned" class="tab-panel active">
+        <div class="table-wrap"><table class="data-table" id="table-planned"></table></div>
+      </section>
+      <section id="tab-current" class="tab-panel">
+        <div class="table-wrap"><table class="data-table" id="table-current"></table></div>
+      </section>
+      <section id="tab-history" class="tab-panel">
+        <div class="table-wrap"><table class="data-table" id="table-history"></table></div>
+      </section>
+
+      <section id="tab-prediction" class="tab-panel">
+        <div class="panel-scroll">
+          <div id="prediction-summary" class="summary-banner"></div>
+          <div class="table-wrap"><table class="data-table" id="table-prediction"></table></div>
+        </div>
+      </section>
+
+      <section id="tab-statistics" class="tab-panel">
+        <div class="panel-scroll">
+          <div id="stats-cards" class="cards-grid"></div>
+          <div id="stats-details" class="stats-columns"></div>
+        </div>
+      </section>
+
+      <section id="tab-heatmap" class="tab-panel">
+        <div class="panel-scroll heatmap-container">
+          <div class="heatmap-header">
+            <span>Blackout Frequency by Weekday &amp; Hour</span>
+            <div class="heatmap-legend">
+              <span>Low</span><span class="legend-bar"></span><span>High</span>
+            </div>
+          </div>
+          <div id="heatmap-grid" class="heatmap-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <span id="status-dot" class="status-dot online" title="Online">●</span>
+        <span id="status-text" class="status-text">Ready</span>
+      </div>
+      <div id="countdown-label" class="countdown-label">No upcoming blackouts</div>
+    </footer>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="context-menu" class="context-menu hidden">
+    <button id="ctx-copy">Copy Blackout Info</button>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title"></h3>
+        <button id="modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

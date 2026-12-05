@@ -1,0 +1,6 @@
+/target/
+*.log
+*.ini
+*.json
+!tauri.conf.json
+!capabilities/default.json

@@ -1,0 +1,9 @@
+# Rust / Tauri build artifacts
+barghemaa-rs/target/
+barghemaa-rs/gen/
+
+# Local user data & logs
+BargheMaaConfig.ini
+BargheMaaHistory.json
+*.log
+
