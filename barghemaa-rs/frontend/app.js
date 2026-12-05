@@ -50,6 +50,8 @@ const I18N = {
     statDuration: "Total Duration",
     statAvg: "Avg Duration",
     statMost: "Most Blackouts",
+    minUnit: "min",
+    hourUnit: "h",
     statTopDays: "Top Weekdays",
     statTopHours: "Top Hours",
     hmTitle: "Blackout Frequency by Weekday & Hour",
@@ -136,6 +138,8 @@ const I18N = {
     statDuration: "مجموع مدت",
     statAvg: "میانگین مدت",
     statMost: "پرتکرارترین روز",
+    minUnit: "دقیقه",
+    hourUnit: "ساعت",
     statTopDays: "روزهای پرتکرار",
     statTopHours: "ساعات پرتکرار",
     hmTitle: "فراوانی قطعی بر اساس روز هفته و ساعت",
@@ -556,7 +560,7 @@ function renderPrediction(history) {
   let html = `<thead><tr>${dict.predCols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
   for (const p of list.slice(0, 20)) {
     const avgDur = p.durations.length
-      ? `${Math.round(p.durations.reduce((a, c) => a + c, 0) / p.durations.length)} min`
+      ? `${Math.round(p.durations.reduce((a, c) => a + c, 0) / p.durations.length)} ${dict.minUnit}`
       : "—";
     const conf = `${Math.min(99, Math.round((p.count / total) * 100 * 2))}%`;
     html += `<tr><td>${p.weekday}</td><td>${String(p.hour).padStart(2, "0")}:00 – ${String((p.hour + 1) % 24).padStart(2, "0")}:00</td><td>${p.count}</td><td>${avgDur}</td><td>${conf}</td></tr>`;
@@ -593,8 +597,8 @@ function renderStatistics(history) {
 
   cards.innerHTML = `
     <div class="stat-card"><div class="stat-val">${history.length}</div><div class="stat-lbl">${dict.statTotal}</div></div>
-    <div class="stat-card"><div class="stat-val">${(totalMins / 60).toFixed(1)}h</div><div class="stat-lbl">${dict.statDuration}</div></div>
-    <div class="stat-card"><div class="stat-val">${avgMins} min</div><div class="stat-lbl">${dict.statAvg}</div></div>
+    <div class="stat-card"><div class="stat-val">${(totalMins / 60).toFixed(1)} ${dict.hourUnit}</div><div class="stat-lbl">${dict.statDuration}</div></div>
+    <div class="stat-card"><div class="stat-val">${avgMins} ${dict.minUnit}</div><div class="stat-lbl">${dict.statAvg}</div></div>
     <div class="stat-card"><div class="stat-val">${topDays[0]?.[0] || "—"}</div><div class="stat-lbl">${dict.statMost}</div></div>
   `;
 
