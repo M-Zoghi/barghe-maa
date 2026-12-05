@@ -192,6 +192,7 @@ const state = {
   lang: "en",
   lastRefreshText: null,
   statusMode: "ready",
+  statusMode: "ready",
 };
 
 const el = (id) => document.getElementById(id);
@@ -224,6 +225,8 @@ function applyLanguage(lang) {
 
   if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
   else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = `${dict.lastUpdate} ${state.lastRefreshText}`;
   renderBillsDropdown();
   renderActiveViews();
 }
@@ -237,7 +240,7 @@ async function init() {
   try {
     state.bootstrap = await invoke("get_app_state");
     applyLanguage(state.bootstrap?.config?.language || "en");
-    state.statusMode = "ready"; el("status-text").textContent = t().ready;
+    state.statusMode = "ready"; state.statusMode = "ready"; el("status-text").textContent = t().ready;
 
     if (!state.bootstrap.has_credentials) {
       openLoginModal();
@@ -315,7 +318,7 @@ async function refreshToday() {
 async function doRefresh() {
   const btn = el("btn-refresh");
   btn.disabled = true;
-  state.statusMode = "custom"; el("status-text").textContent = t().fetching;
+  state.statusMode = "custom"; state.statusMode = "custom"; el("status-text").textContent = t().fetching;
   try {
     const res = await invoke("refresh_all");
     if (res.token_expired) {
@@ -339,7 +342,7 @@ async function doRefresh() {
         res.errors.join("\n")
       );
     } else {
-      state.statusMode = "lastUpdate"; setStatus(true, `${t().lastUpdate} ${now}`);
+      state.statusMode = "lastUpdate"; state.statusMode = "lastUpdate"; setStatus(true, `${t().lastUpdate} ${now}`);
     }
   } catch (err) {
     setStatus(false, `${err}`);

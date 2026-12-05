@@ -1,6 +1,6 @@
 [package]
 name = "barghemaa"
-version = "3.0.5"
+version = "3.0.6"
 description = "Iranian power blackout tracker (Saapa API) with Jalali calendar support"
 edition = "2021"
 
