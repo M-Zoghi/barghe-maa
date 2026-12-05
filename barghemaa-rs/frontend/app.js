@@ -192,7 +192,6 @@ const state = {
   lang: "en",
   lastRefreshText: null,
   statusMode: "ready",
-  statusMode: "ready",
 };
 
 const el = (id) => document.getElementById(id);
@@ -222,11 +221,11 @@ function applyLanguage(lang) {
     hmLegend[0].textContent = dict.hmLow;
     hmLegend[2].textContent = dict.hmHigh;
   }
-
-  if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
   if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
   else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = `${dict.lastUpdate} ${state.lastRefreshText}`;
+  if (false) {
+  }
+
   renderBillsDropdown();
   renderActiveViews();
 }
@@ -240,7 +239,7 @@ async function init() {
   try {
     state.bootstrap = await invoke("get_app_state");
     applyLanguage(state.bootstrap?.config?.language || "en");
-    state.statusMode = "ready"; state.statusMode = "ready"; el("status-text").textContent = t().ready;
+    state.statusMode = "ready"; el("status-text").textContent = t().ready;
 
     if (!state.bootstrap.has_credentials) {
       openLoginModal();
@@ -318,7 +317,7 @@ async function refreshToday() {
 async function doRefresh() {
   const btn = el("btn-refresh");
   btn.disabled = true;
-  state.statusMode = "custom"; state.statusMode = "custom"; el("status-text").textContent = t().fetching;
+  state.statusMode = "custom"; el("status-text").textContent = t().fetching;
   try {
     const res = await invoke("refresh_all");
     if (res.token_expired) {
@@ -328,9 +327,7 @@ async function doRefresh() {
     }
     state.bootstrap.config.bills = res.bills;
     state.viewsByBill = res.by_bill;
-    if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+    renderBillsDropdown();
     renderActiveViews();
 
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -342,7 +339,7 @@ async function doRefresh() {
         res.errors.join("\n")
       );
     } else {
-      state.statusMode = "lastUpdate"; state.statusMode = "lastUpdate"; setStatus(true, `${t().lastUpdate} ${now}`);
+      state.statusMode = "lastUpdate"; setStatus(true, `${t().lastUpdate} ${now}`);
     }
   } catch (err) {
     setStatus(false, `${err}`);
@@ -759,9 +756,7 @@ function openLoginModal() {
     try {
       state.bootstrap = await invoke("verify_otp", { mobile, code });
       closeModal();
-      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+      renderBillsDropdown();
       await doRefresh();
       setupAutoRefresh();
     } catch (err) {
@@ -826,9 +821,7 @@ function openLoginModal() {
       mobile: el("login-mobile").value.trim(),
     });
     closeModal();
-    if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+    renderBillsDropdown();
     await doRefresh();
     setupAutoRefresh();
   });
@@ -1127,9 +1120,7 @@ async function openSettingsModal(activePage = "general") {
       btn.addEventListener("click", async () => {
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
-        if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+        renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1140,9 +1131,7 @@ async function openSettingsModal(activePage = "general") {
         if (newLbl === null) return;
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
-        if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+        renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1154,9 +1143,7 @@ async function openSettingsModal(activePage = "general") {
       [arr[idx], arr[target]] = [arr[target], arr[idx]];
       renderBillsSettingsList(dict.loading);
       state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
-      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+      renderBillsDropdown();
       renderBillsSettingsList();
     };
     card.querySelectorAll(".btn-up-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), -1)));
@@ -1195,9 +1182,7 @@ async function openSettingsModal(activePage = "general") {
     renderBillsSettingsList(isFa ? "در حال دریافت قبض‌ها از ساپا..." : "Loading bills from Saapa...");
     try {
       state.bootstrap.config.bills = await invoke("sync_bills_from_saapa");
-      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+      renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
@@ -1214,9 +1199,7 @@ async function openSettingsModal(activePage = "general") {
       state.bootstrap.config.bills = await invoke("add_bill", { billId, label });
       el("new-bill-id").value = "";
       el("new-bill-lbl").value = "";
-      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
-  renderBillsDropdown();
+      renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
