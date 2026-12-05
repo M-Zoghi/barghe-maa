@@ -127,7 +127,7 @@ const I18N = {
     copyAction: "کپی اطلاعات قطعی",
     noUpcoming: "قطعی در پیش نیست",
     inProgress: "قطعی در حال انجام است",
-    nextIn: "قطعی بعدی تا",
+    nextIn: "تا قطعی بعدی:",
     notifTitle: "هشدار برق ما",
     notifBody: (m) => `قطعی برق تا ${m} دقیقه دیگر!`,
     predEmpty: "هنوز تاریخچه کافی برای پیش‌بینی الگوی قطعی وجود ندارد.",
@@ -191,6 +191,7 @@ const state = {
   ctxTarget: null,
   lang: "en",
   lastRefreshText: null,
+  statusMode: "ready",
 };
 
 const el = (id) => document.getElementById(id);
@@ -221,6 +222,8 @@ function applyLanguage(lang) {
     hmLegend[2].textContent = dict.hmHigh;
   }
 
+  if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
   renderBillsDropdown();
   renderActiveViews();
 }
@@ -234,7 +237,7 @@ async function init() {
   try {
     state.bootstrap = await invoke("get_app_state");
     applyLanguage(state.bootstrap?.config?.language || "en");
-    el("status-text").textContent = t().ready;
+    state.statusMode = "ready"; el("status-text").textContent = t().ready;
 
     if (!state.bootstrap.has_credentials) {
       openLoginModal();
@@ -312,7 +315,7 @@ async function refreshToday() {
 async function doRefresh() {
   const btn = el("btn-refresh");
   btn.disabled = true;
-  el("status-text").textContent = t().fetching;
+  state.statusMode = "custom"; el("status-text").textContent = t().fetching;
   try {
     const res = await invoke("refresh_all");
     if (res.token_expired) {
@@ -322,7 +325,9 @@ async function doRefresh() {
     }
     state.bootstrap.config.bills = res.bills;
     state.viewsByBill = res.by_bill;
-    renderBillsDropdown();
+    if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
     renderActiveViews();
 
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -334,7 +339,7 @@ async function doRefresh() {
         res.errors.join("\n")
       );
     } else {
-      setStatus(true, `${t().lastUpdate} ${now}`);
+      state.statusMode = "lastUpdate"; setStatus(true, `${t().lastUpdate} ${now}`);
     }
   } catch (err) {
     setStatus(false, `${err}`);
@@ -350,7 +355,7 @@ async function doRefresh() {
 function setStatus(online, text) {
   const dot = el("status-dot");
   dot.className = `status-dot ${online ? "online" : "offline"}`;
-  dot.title = online ? "Online" : "Offline / Error";
+  dot.title = online ? (state.lang === "fa" ? "متصل" : "Online") : (state.lang === "fa" ? "آفلاین / خطا" : "Offline / Error");
   el("status-text").textContent = text;
 }
 
@@ -738,9 +743,9 @@ function openLoginModal() {
     el("login-msg").textContent = dict.loading;
     try {
       await invoke("send_otp", { mobile });
-      el("login-msg").textContent = "SMS sent!";
+      el("login-msg").textContent = state.lang === "fa" ? "پیامک ارسال شد!" : "SMS sent!";
     } catch (err) {
-      el("login-msg").textContent = `Error: ${err}`;
+      el("login-msg").textContent = `${state.lang === "fa" ? "خطا:" : "Error:"} ${err}`;
     }
   });
 
@@ -751,11 +756,13 @@ function openLoginModal() {
     try {
       state.bootstrap = await invoke("verify_otp", { mobile, code });
       closeModal();
-      renderBillsDropdown();
+      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
       await doRefresh();
       setupAutoRefresh();
     } catch (err) {
-      el("login-msg").textContent = `Error: ${err}`;
+      el("login-msg").textContent = `${state.lang === "fa" ? "خطا:" : "Error:"} ${err}`;
     }
   });
 
@@ -816,7 +823,9 @@ function openLoginModal() {
       mobile: el("login-mobile").value.trim(),
     });
     closeModal();
-    renderBillsDropdown();
+    if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
     await doRefresh();
     setupAutoRefresh();
   });
@@ -838,8 +847,8 @@ async function openSettingsModal(activePage = "general") {
         `<div class="settings-row">
           <span><strong>${escapeHtml(b.label || b.bill_id)}</strong> <span class="settings-hint">(${escapeHtml(b.bill_id)})</span></span>
           <div class="row-gap">
-            <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up">↑</button>
-            <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === (cfg.bills.length - 1) ? "disabled" : ""} title="Move Down">↓</button>
+            <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="${isFa ? 'انتقال به بالا' : 'Move Up'}">↑</button>
+            <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === (cfg.bills.length - 1) ? "disabled" : ""} title="${isFa ? 'انتقال به پایین' : 'Move Down'}">↓</button>
             <button class="btn btn-edit-bill" data-id="${escapeHtml(b.bill_id)}" data-lbl="${escapeHtml(b.label || "")}">${isFa ? "ویرایش" : "Edit"}</button>
             <button class="btn btn-danger btn-rm-bill" data-id="${escapeHtml(b.bill_id)}">${dict.remove}</button>
           </div>
@@ -1102,8 +1111,8 @@ async function openSettingsModal(activePage = "general") {
           `<div class="settings-row">
             <span><strong>${escapeHtml(b.label || b.bill_id)}</strong> <span class="settings-hint">(${escapeHtml(b.bill_id)})</span></span>
             <div class="row-gap">
-              <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up">↑</button>
-              <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === list.length - 1 ? "disabled" : ""} title="Move Down">↓</button>
+              <button class="btn btn-up-bill" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="${isFa ? 'انتقال به بالا' : 'Move Up'}">↑</button>
+              <button class="btn btn-dn-bill" data-idx="${idx}" ${idx === list.length - 1 ? "disabled" : ""} title="${isFa ? 'انتقال به پایین' : 'Move Down'}">↓</button>
               <button class="btn btn-edit-bill" data-id="${escapeHtml(b.bill_id)}" data-lbl="${escapeHtml(b.label || "")}">${isFa ? "ویرایش" : "Edit"}</button>
               <button class="btn btn-danger btn-rm-bill" data-id="${escapeHtml(b.bill_id)}">${dict.remove}</button>
             </div>
@@ -1115,7 +1124,9 @@ async function openSettingsModal(activePage = "general") {
       btn.addEventListener("click", async () => {
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
-        renderBillsDropdown();
+        if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1126,7 +1137,9 @@ async function openSettingsModal(activePage = "general") {
         if (newLbl === null) return;
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
-        renderBillsDropdown();
+        if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1138,7 +1151,9 @@ async function openSettingsModal(activePage = "general") {
       [arr[idx], arr[target]] = [arr[target], arr[idx]];
       renderBillsSettingsList(dict.loading);
       state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
-      renderBillsDropdown();
+      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
       renderBillsSettingsList();
     };
     card.querySelectorAll(".btn-up-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), -1)));
@@ -1177,7 +1192,9 @@ async function openSettingsModal(activePage = "general") {
     renderBillsSettingsList(isFa ? "در حال دریافت قبض‌ها از ساپا..." : "Loading bills from Saapa...");
     try {
       state.bootstrap.config.bills = await invoke("sync_bills_from_saapa");
-      renderBillsDropdown();
+      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
@@ -1194,7 +1211,9 @@ async function openSettingsModal(activePage = "general") {
       state.bootstrap.config.bills = await invoke("add_bill", { billId, label });
       el("new-bill-id").value = "";
       el("new-bill-lbl").value = "";
-      renderBillsDropdown();
+      if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = ${dict.lastUpdate} ;
+  renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
@@ -1266,7 +1285,7 @@ async function openSettingsModal(activePage = "general") {
       const added = await invoke("import_history_json", { rawJson: await file.text(), billId: null });
       state.viewsByBill = await invoke("get_cached_views");
       renderActiveViews();
-      alert(`Imported ${added} new entries.`);
+      alert(isFa ? `${added} مورد جدید وارد شد.` : `Imported ${added} new entries.`);
     } catch (err) {
       showErrorModal(isFa ? "خطا در ورود فایل" : "Import Failed", String(err));
     }
@@ -1276,7 +1295,7 @@ async function openSettingsModal(activePage = "general") {
     await invoke("clear_history");
     state.viewsByBill = await invoke("get_cached_views");
     renderActiveViews();
-    alert("History cleared.");
+    alert(isFa ? "تاریخچه پاک شد." : "History cleared.");
   });
 
   el("btn-export-ics").addEventListener("click", async () => {
