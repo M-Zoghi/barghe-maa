@@ -192,6 +192,7 @@ const state = {
   lang: "en",
   lastRefreshText: null,
   statusMode: "ready",
+  billDetailsCache: {},
 };
 
 const el = (id) => document.getElementById(id);
@@ -262,6 +263,7 @@ function bindEvents() {
   el("bill-select").addEventListener("change", (e) => {
     state.currentBillId = e.target.value;
     renderActiveViews();
+    probeBillDetailsAvailability();
   });
 
   el("btn-refresh").addEventListener("click", () => doRefresh());
@@ -399,6 +401,7 @@ function renderActiveViews() {
   renderStatistics(view.history);
   renderHeatmap(view.history);
   computeNextBlackout();
+  probeBillDetailsAvailability();
 }
 
 const BASE_BLACKOUT_COL_KEYS = [
@@ -682,6 +685,35 @@ function closeModal() {
   el("modal-backdrop").classList.add("hidden");
 }
 
+let _probeSeq = 0;
+async function probeBillDetailsAvailability() {
+  const btn = el("btn-info");
+  if (!btn) return;
+  const bills = state.bootstrap?.config?.bills || [];
+  let billId = state.currentBillId;
+  if (billId === "__all__" || billId === "__others__") billId = bills[0]?.bill_id || "";
+  if (!billId || !state.bootstrap?.has_credentials) {
+    btn.classList.add("hidden");
+    return;
+  }
+  if (state.billDetailsCache[billId]) {
+    btn.classList.remove("hidden");
+    return;
+  }
+  btn.classList.add("hidden");
+  const seq = ++_probeSeq;
+  try {
+    const data = await invoke("get_power_bill_data", { billId });
+    if (seq !== _probeSeq) return;
+    if (data && typeof data === "object") {
+      state.billDetailsCache[billId] = data;
+      btn.classList.remove("hidden");
+    }
+  } catch (_) {
+    if (seq === _probeSeq) btn.classList.add("hidden");
+  }
+}
+
 async function openBillInfoModal() {
   const dict = t();
   const bills = state.bootstrap?.config?.bills || [];
@@ -691,13 +723,22 @@ async function openBillInfoModal() {
     openModal(dict.billDetails, `<p>${dict.noBill}</p>`);
     return;
   }
-  openModal(dict.billDetails, `<p>${dict.loading}</p>`);
-  try {
-    const data = await invoke("get_power_bill_data", { billId });
+  const renderRows = (data) => {
     const rows = Object.entries(data)
       .map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(String(v ?? ""))}</td></tr>`)
       .join("");
     el("modal-body").innerHTML = `<div class="table-wrap"><table class="data-table"><tbody>${rows}</tbody></table></div>`;
+  };
+  if (state.billDetailsCache[billId]) {
+    openModal(dict.billDetails, "");
+    renderRows(state.billDetailsCache[billId]);
+    return;
+  }
+  openModal(dict.billDetails, `<p>${dict.loading}</p>`);
+  try {
+    const data = await invoke("get_power_bill_data", { billId });
+    state.billDetailsCache[billId] = data;
+    renderRows(data);
   } catch (err) {
     el("modal-body").innerHTML = `<p style="color:var(--danger)">${escapeHtml(String(err))}</p>`;
   }
