@@ -4,195 +4,304 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>برق ما (BargheMaa) — ردیاب هوشمند قطعی برق</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
     body {
       overflow-y: auto;
       height: auto;
-      background:
-        radial-gradient(ellipse 80% 50% at 50% -10%, var(--accent-soft), transparent 70%),
-        var(--bg);
+      position: relative;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 75% 45% at 50% -5%, rgba(245, 158, 11, 0.22), transparent 65%),
+        radial-gradient(circle at 12% 38%, rgba(245, 158, 11, 0.08), transparent 40%),
+        radial-gradient(circle at 88% 72%, rgba(245, 158, 11, 0.08), transparent 40%),
+        linear-gradient(to right, rgba(128, 128, 128, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(128, 128, 128, 0.05) 1px, transparent 1px);
+      background-size: auto, auto, auto, 38px 38px, 38px 38px;
     }
+
     .landing {
-      max-width: 1060px;
+      max-width: 1100px;
       margin: 0 auto;
-      padding: 20px 20px 64px;
+      padding: 18px 20px 72px;
       display: flex;
       flex-direction: column;
-      gap: 44px;
+      gap: 48px;
     }
+
     .nav {
       position: sticky;
       top: 12px;
-      z-index: 20;
+      z-index: 30;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 16px;
-      background: var(--surface);
+      padding: 10px 18px;
+      background: rgba(19, 23, 32, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
     }
+
+    @media (prefers-color-scheme: light) {
+      .nav {
+        background: rgba(255, 255, 255, 0.82);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+      }
+    }
+
     .brand {
       font-size: 18px;
       font-weight: 800;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
+
     .brand-bolt {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: var(--accent);
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #fbbf24, #d97706);
       color: #111;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      font-size: 17px;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
     }
+
     .hero {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 28px;
-      align-items: center;
-      padding: 36px 28px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.10);
-    }
-    @media (max-width: 820px) { .nav { flex-wrap: wrap; gap: 8px; } .hero { padding: 22px 16px; } .hero-btn { flex: 1; text-align: center; }
-      .hero { grid-template-columns: 1fr; text-align: center; }
-      .hero-copy { align-items: center; }
-    }
-    .hero-copy {
+      text-align: center;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 16px;
+      align-items: center;
+      gap: 18px;
+      padding-top: 16px;
     }
+
     .pill-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
+      gap: 8px;
+      padding: 6px 14px;
       border-radius: 999px;
       background: var(--accent-soft);
-      border: 1px solid var(--accent);
+      border: 1px solid rgba(245, 158, 11, 0.45);
       color: var(--accent);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
     }
+
     .hero h1 {
-      font-size: clamp(26px, 3.6vw, 40px);
-      line-height: 1.3;
+      font-size: clamp(28px, 4.4vw, 48px);
+      line-height: 1.25;
       font-weight: 800;
+      max-width: 780px;
+      background: linear-gradient(135deg, var(--text) 35%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
+
     .hero p {
+      max-width: 650px;
       color: var(--text-muted);
-      font-size: 14.5px;
-      line-height: 1.75;
+      font-size: 15.5px;
+      line-height: 1.8;
     }
+
     .hero-actions {
       display: flex;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
+      justify-content: center;
       margin-top: 4px;
     }
+
     .hero-btn {
-      padding: 11px 20px;
+      padding: 12px 24px;
       border-radius: 10px;
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 700;
       text-decoration: none;
       border: 1px solid var(--border);
-      background: var(--surface-alt);
+      background: var(--surface);
       color: var(--text);
-      transition: transform 0.12s, border-color 0.15s;
+      transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s;
     }
-    .hero-btn:hover { transform: translateY(-2px); border-color: var(--accent); }
-    .hero-btn.primary {
-      background: var(--accent);
+
+    .hero-btn:hover {
+      transform: translateY(-2px);
       border-color: var(--accent);
-      color: #111;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
     }
-    .preview-card {
-      background: var(--surface-alt);
+
+    .hero-btn.primary {
+      background: linear-gradient(135deg, #fbbf24, #d97706);
+      border-color: transparent;
+      color: #111;
+      box-shadow: 0 8px 26px rgba(245, 158, 11, 0.35);
+    }
+
+    .hero-btn.primary:hover {
+      box-shadow: 0 12px 34px rgba(245, 158, 11, 0.5);
+    }
+
+    /* Interactive Windows App Showcase */
+    .showcase-wrap {
+      position: relative;
+      margin-top: 10px;
+    }
+
+    .showcase-glow {
+      position: absolute;
+      inset: -14px;
+      background: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.22), transparent 68%);
+      filter: blur(24px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .win-window {
+      position: relative;
+      z-index: 1;
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .win-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .win-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+
+    .win-controls {
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    .win-body {
+      padding: 10px 12px 8px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      font-size: 12px;
     }
-    .preview-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    .preview-row {
-      display: grid;
-      grid-template-columns: 1.1fr 0.8fr 0.9fr;
-      gap: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
+
+    .win-panel {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 245px;
+      overflow: auto;
+    }
+
+    .pv-heatmap {
+      display: grid;
+      grid-template-columns: 64px repeat(12, 1fr);
+      gap: 3px;
+      padding: 12px;
+      font-size: 11px;
+    }
+
+    .features-header {
       text-align: center;
-      font-variant-numeric: tabular-nums;
-    }
-    .preview-row.active {
-      background: var(--today-bg-a);
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-    }
-    .feature-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-top: 3px solid var(--accent);
-      border-radius: 12px;
-      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      transition: transform 0.14s;
+      gap: 6px;
     }
-    .feature-card:hover { transform: translateY(-2px); }
-    .feature-card h3 { font-size: 14.5px; }
-    .feature-card p { font-size: 13px; color: var(--text-muted); line-height: 1.65; }
-    .compare-strip {
+
+    .features-header h2 {
+      font-size: clamp(22px, 3vw, 28px);
+      font-weight: 800;
+    }
+
+    .features-header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .features {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 14px;
     }
-    .compare-box {
+
+    .feature-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
+      border-radius: 14px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
+      transition: transform 0.16s, border-color 0.2s, box-shadow 0.2s;
     }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.16);
+    }
+
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .feature-card h3 { font-size: 15px; font-weight: 700; }
+    .feature-card p { font-size: 13px; color: var(--text-muted); line-height: 1.7; }
+
     .footer {
       text-align: center;
       color: var(--text-muted);
-      font-size: 12.5px;
+      font-size: 13px;
       border-top: 1px solid var(--border);
-      padding-top: 20px;
+      padding-top: 24px;
     }
-    .footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .footer a { color: var(--accent); text-decoration: none; font-weight: 700; }
+
+    @media (max-width: 720px) {
+      .nav { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+      .hero-btn { flex: 1; text-align: center; }
+      .win-body { padding: 8px; }
+      .tab-bar { flex-direction: column; align-items: stretch; }
+      .tabs-list { overflow-x: auto; }
+      .tab-btn { flex-shrink: 0; }
+      .today-label { align-self: flex-end; }
+    }
   </style>
 </head>
 <body>
@@ -203,58 +312,82 @@
         <span id="brand-name">برق ما</span>
       </div>
       <div class="row-gap">
-        <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener" class="btn" id="nav-gh">GitHub</a>
+        <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener" class="btn">GitHub</a>
         <button id="lang-toggle" class="btn">English</button>
-        <a href="https://github.com/M-Zoghi/barghe-maa/releases/latest" target="_blank" rel="noopener" class="btn btn-primary" id="nav-web">دانلود نسخه ویندوز</a>
+        <a href="https://github.com/M-Zoghi/barghe-maa/releases/latest" target="_blank" rel="noopener" class="btn btn-primary" id="nav-dl">دانلود ویندوز</a>
       </div>
     </header>
 
     <section class="hero">
-      <div class="hero-copy">
-        <span class="pill-badge" id="hero-badge">⚡ نسخه ۳.۰.۱ • سریع، سبک و متن‌باز</span>
-        <h1 id="hero-title">پیگیری هوشمند قطعی‌های برق بدون سردرگمی</h1>
-        <p id="hero-desc">
-          ردیاب مدرن دسکتاپ ویندوز (ساخته‌شده با Rust) برای مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و شمارش معکوس زنده.
-        </p>
-        <div class="hero-actions">
-          
-          <a href="https://github.com/M-Zoghi/barghe-maa/releases/latest" target="_blank" rel="noopener" class="hero-btn primary" id="cta-dl">⬇️ دانلود نسخه ویندوز (.exe)</a>
-        </div>
+      <span class="pill-badge" id="hero-badge">⚡ نسخه ۳.۰.۲ • ساخته شده با Rust + Tauri</span>
+      <h1 id="hero-title">پیگیری هوشمند قطعی‌های برق بدون سردرگمی</h1>
+      <p id="hero-desc">
+        یک برنامه دسکتاپ فوق‌العاده سریع و سبک (~۹ مگابایت) برای ویندوز جهت مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و هشدار زنده.
+      </p>
+      <div class="hero-actions">
+        <a href="https://github.com/M-Zoghi/barghe-maa/releases/latest" target="_blank" rel="noopener" class="hero-btn primary" id="cta-dl">⬇️ دانلود نسخه ویندوز (.exe)</a>
+        <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener" class="hero-btn" id="cta-src">⭐ مشاهده سورس در گیت‌هاب</a>
       </div>
+    </section>
 
-      <div class="preview-card" aria-hidden="true">
-        <div class="preview-top">
-          <strong id="pv-title">⚡ برنامه قطعی‌های پیش‌رو</strong>
-          <span class="today-label" id="pv-date">شنبه، ۱۴۰۵/۰۹/۱۴</span>
+    <!-- Interactive Windows App Preview -->
+    <section class="showcase-wrap">
+      <div class="showcase-glow"></div>
+      <div class="win-window">
+        <div class="win-titlebar">
+          <div class="win-title-left">
+            <span>⚡</span>
+            <span id="win-title">Barghe Maa — پیش‌نمایش تعاملی برنامه</span>
+          </div>
+          <div class="win-controls" dir="ltr">
+            <span>─</span><span>□</span><span>✕</span>
+          </div>
         </div>
-        <div class="preview-row active">
-          <span>۱۴۰۵/۰۹/۱۴ (شنبه)</span>
-          <span>۱۴:۰۰ – ۱۶:۰۰</span>
-          <span style="color:var(--accent)" id="pv-today">امروز</span>
-        </div>
-        <div class="preview-row">
-          <span>۱۴۰۵/۰۹/۱۵ (یکشنبه)</span>
-          <span>۱۰:۰۰ – ۱۲:۰۰</span>
-          <span style="color:var(--text-muted)" id="pv-plan1">برنامه‌ریزی شده</span>
-        </div>
-        <div class="preview-row">
-          <span>۱۴۰۵/۰۹/۱۶ (دوشنبه)</span>
-          <span>۱۶:۰۰ – ۱۸:۰۰</span>
-          <span style="color:var(--text-muted)" id="pv-plan2">برنامه‌ریزی شده</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding-top:4px;color:var(--text-muted)">
-          <span id="pv-status">● متصل</span>
-          <span style="color:var(--accent);font-weight:700" id="pv-cnt">قطعی بعدی تا ۰۰:۳۴:۱۲</span>
+        <div class="win-body">
+          <div class="toolbar">
+            <span class="toolbar-label" id="pv-bill-lbl">قبض:</span>
+            <select class="bill-select" disabled>
+              <option id="pv-bill-opt">همه قبض‌ها (خانه • دفتر)</option>
+            </select>
+            <div class="toolbar-actions">
+              <span class="icon-btn">ℹ️</span>
+              <span class="icon-btn">🔄</span>
+              <span class="icon-btn">⚙️</span>
+            </div>
+          </div>
+
+          <div class="tab-bar">
+            <div class="tabs-list" id="pv-tabs">
+              <button class="tab-btn active" data-pv="planned" id="pt-planned">برنامه‌ریزی شده</button>
+              <button class="tab-btn" data-pv="prediction" id="pt-pred">پیش‌بینی</button>
+              <button class="tab-btn" data-pv="stats" id="pt-stats">آمار</button>
+              <button class="tab-btn" data-pv="heatmap" id="pt-hm">نقشه حرارتی</button>
+            </div>
+            <div class="today-label" id="pv-today-badge">شنبه، ۱۴۰۵/۰۹/۱۴</div>
+          </div>
+
+          <div class="win-panel" id="pv-panel"></div>
+
+          <div class="status-bar">
+            <div class="status-left">
+              <span class="status-dot online">●</span>
+              <span id="pv-status">آخرین بروزرسانی: ۱۴:۲۵:۱۰</span>
+            </div>
+            <div class="countdown-label" id="pv-countdown">قطعی بعدی تا ۰۰:۳۴:۱۲</div>
+          </div>
         </div>
       </div>
     </section>
 
+    <section class="features-header">
+      <h2 id="feat-heading">هر آنچه برای مدیریت قطعی برق نیاز دارید</h2>
+      <p id="feat-sub">طراحی شده با تمرکز بر سرعت، دقت تقویم شمسی و حریم خصوصی کامل</p>
+    </section>
+
     <section class="features" id="features-grid"></section>
 
-    
-
     <footer class="footer" id="footer-text">
-      ساخته‌شده با ❤️ و Rust • ذخیره اطلاعات فقط روی دستگاه یا مرورگر شما • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">مخزن گیت‌هاب</a>
+      ساخته‌شده با ❤️ و Rust • بروزرسانی خودکار از طریق GitHub Releases • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">مخزن گیت‌هاب</a>
     </footer>
   </div>
 
@@ -264,96 +397,170 @@
         dir: "rtl",
         toggle: "English",
         brand: "برق ما",
-        navWeb: "دانلود ویندوز",
-        badge: "⚡ نسخه ۳.۰.۱ • سریع، سبک و متن‌باز",
+        navDl: "دانلود ویندوز",
+        badge: "⚡ نسخه ۳.۰.۲ • ساخته شده با Rust + Tauri",
         title: "پیگیری هوشمند قطعی‌های برق بدون سردرگمی",
-        desc: "ردیاب مدرن دسکتاپ ویندوز (ساخته‌شده با Rust) برای مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و شمارش معکوس زنده.",
-        ctaWeb: "🌐 ورود به نسخه وب (مرورگر)",
+        desc: "یک برنامه دسکتاپ فوق‌العاده سریع و سبک (~۹ مگابایت) برای ویندوز جهت مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و هشدار زنده.",
         ctaDl: "⬇️ دانلود نسخه ویندوز (.exe)",
-        pvTitle: "⚡ برنامه قطعی‌های پیش‌رو",
-        pvDate: "شنبه، ۱۴۰۵/۰۹/۱۴",
-        pvToday: "امروز",
-        pvPlan: "برنامه‌ریزی شده",
-        pvStatus: "● متصل",
-        pvCnt: "قطعی بعدی تا ۰۰:۳۴:۱۲",
+        ctaSrc: "⭐ مشاهده سورس در گیت‌هاب",
+        winTitle: "برق ما — پیش‌نمایش تعاملی ویندوز",
+        billLbl: "قبض:",
+        billOpt: "همه قبض‌ها (خانه • دفتر)",
+        tabs: { planned: "برنامه‌ریزی شده", prediction: "پیش‌بینی", stats: "آمار", heatmap: "نقشه حرارتی" },
+        todayBadge: "شنبه، ۱۴۰۵/۰۹/۱۴",
+        status: "آخرین بروزرسانی: ۱۴:۲۵:۱۰",
+        cntPrefix: "قطعی بعدی تا",
+        featHeading: "هر آنچه برای مدیریت قطعی برق نیاز دارید",
+        featSub: "طراحی شده با تمرکز بر سرعت، دقت تقویم شمسی و حریم خصوصی کامل",
         features: [
-          ["📅 تقویم شمسی و دو زبانه", "تاریخ دقیق شمسی، نام فارسی روزهای هفته و پشتیبانی کامل از هر دو زبان فارسی (RTL) و انگلیسی (LTR)."],
-          ["🔮 پیش‌بینی، آمار و نقشه حرارتی", "تحلیل تاریخچه قطعی‌ها برای یافتن پرتکرارترین روزها و ساعات به همراه نقشه حرارتی ۷×۲۴."],
-          ["📄 مدیریت چند قبض همزمان", "نمایش تفکیک‌شده یا تجمیعی قبض‌ها با ستون اختصاصی نام قبض در حالت همه قبض‌ها."],
-          ["🔔 شمارش معکوس و اعلان ویندوز", "نمایش زمان باقی‌مانده تا قطعی بعدی و ارسال هشدار قبل از شروع قطعی."],
-          ["📆 خروجی تقویم (.ics)", "دریافت خروجی استاندارد برای افزودن خودکار به Google Calendar، Outlook و Apple Calendar."],
-          ["🔒 حریم خصوصی ۱۰۰٪ محلی", "هیچ سروری در میان نیست؛ توکن و تاریخچه فقط روی سیستم خودتان ذخیره می‌شود."],
+          ["⚡", "ساخته‌شده با Rust (~۹ مگابایت)", "اجرای آنی، مصرف حافظه بسیار کم و تک‌فایل اجرایی بدون نیاز به نصب پیش‌نیاز اضافه."],
+          ["📅", "تقویم شمسی و دو زبانه", "تاریخ دقیق شمسی، نام فارسی روزهای هفته و تغییر آنی بین فارسی (RTL) و انگلیسی (LTR)."],
+          ["🔮", "پیش‌بینی الگو و نقشه حرارتی", "تحلیل تاریخچه قطعی‌ها برای یافتن پرتکرارترین روزها و ساعات به همراه نقشه حرارتی ۷×۲۴."],
+          ["📄", "مدیریت چند قبض همزمان", "مشاهده یکجا یا تفکیک‌شده قبض‌ها با ستون اختصاصی نام قبض در حالت همه قبض‌ها."],
+          ["🔔", "سینی سیستم و اعلان ویندوز", "شمارش معکوس زنده، اجرای خودکار با ویندوز و ارسال اعلان بومی قبل از شروع قطعی."],
+          ["🔄", "بروزرسانی خودکار گیت‌هاب", "بررسی و دریافت مستقیم نسخه‌های جدید از GitHub Releases داخل خود برنامه."],
         ],
-        compare: [
-          ["🖥️ نسخه دسکتاپ ویندوز (~۹ مگابایت)", "تک‌فایل اجرایی بدون نیاز به نصب، اجرای پس‌زمینه در سینی سیستم، اجرای خودکار با ویندوز، اعلان بومی ویندوز و بدون محدودیت CORS."],
-          ["🌐 نسخه وب (مستقیم در مرورگر)", "بدون نیاز به دانلود؛ همه تب‌ها، آمار، نقشه حرارتی، تقویم و ورود/خروجی تاریخچه در مرورگر شما با ذخیره در localStorage."],
+        footer: 'ساخته‌شده با ❤️ و Rust • بروزرسانی خودکار از طریق GitHub Releases • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">مخزن گیت‌هاب</a>',
+        pvTableCols: ["تاریخ قطعی", "روز هفته", "قبض", "شروع", "پایان", "علت"],
+        pvRows: [
+          { today: true, cells: ["1405-09-14", "شنبه", "خانه", "15:00", "17:00", "مدیریت بار"] },
+          { today: false, cells: ["1405-09-15", "یکشنبه", "دفتر", "10:00", "12:00", "تعمیرات شبکه"] },
+          { today: false, cells: ["1405-09-16", "دوشنبه", "خانه", "16:00", "18:00", "مدیریت بار"] },
         ],
-        footer: 'ساخته‌شده با ❤️ و Rust • ذخیره اطلاعات فقط روی دستگاه یا مرورگر شما • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">مخزن گیت‌هاب</a>',
+        pvPredTitle: "محتمل‌ترین الگو: شنبه — ساعت ۱۵:۰۰ (۸ بار تکرار)",
+        pvStats: [["24", "کل قطعی‌ها"], ["46.5h", "مجموع مدت"], ["116 min", "میانگین مدت"], ["شنبه", "پرتکرارترین روز"]],
       },
       en: {
         dir: "ltr",
         toggle: "فارسی",
         brand: "BargheMaa",
-        navWeb: "Download",
-        badge: "⚡ v3.0.1 • Fast, Lightweight & Open-Source",
+        navDl: "Download",
+        badge: "⚡ v3.0.2 • Built with Rust + Tauri",
         title: "Track Power Blackouts Without the Guesswork",
-        desc: "A modern Windows desktop tracker (Rust + Tauri) for Iran's Saapa electricity blackout schedule — with Jalali calendar support, multi-bill tracking, pattern prediction, heatmaps, and live countdown alerts.",
-        ctaWeb: "🌐 Open Web App (Browser)",
+        desc: "A blazing-fast, lightweight (~9 MB) Windows desktop tracker for Iran's Saapa electricity blackout schedule — with Jalali calendar support, multi-bill tracking, pattern prediction, heatmaps, and live countdown alerts.",
         ctaDl: "⬇️ Download for Windows (.exe)",
-        pvTitle: "⚡ Upcoming Blackout Schedule",
-        pvDate: "شنبه, 1405/09/14",
-        pvToday: "Today",
-        pvPlan: "Planned",
-        pvStatus: "● Online",
-        pvCnt: "Next blackout in 00:34:12",
+        ctaSrc: "⭐ View Source on GitHub",
+        winTitle: "Barghe Maa — Interactive Windows Preview",
+        billLbl: "Bill:",
+        billOpt: "All Bills (Home • Office)",
+        tabs: { planned: "Planned", prediction: "Prediction", stats: "Statistics", heatmap: "Heatmap" },
+        todayBadge: "شنبه, 1405/09/14",
+        status: "Last update: 14:25:10",
+        cntPrefix: "Next blackout in",
+        featHeading: "Everything You Need to Stay Ahead of Outages",
+        featSub: "Engineered for speed, native Jalali precision, and local privacy",
         features: [
-          ["📅 Jalali & Bilingual UI", "Native Shamsi dates, Persian weekdays, and instant فارسی (RTL) / English (LTR) switching."],
-          ["🔮 Prediction, Stats & Heatmap", "Analyzes outage history to surface recurring weekday/hour patterns and a 7×24 heatmap."],
-          ["📄 Multi-Bill Tracking", "Track multiple electricity bills together with a dedicated Bill column in All Bills view."],
-          ["🔔 Live Countdown & Alerts", "Real-time countdown to the next outage with customizable pre-blackout notifications."],
-          ["📆 Calendar Export (.ics)", "Export schedules for Google Calendar, Outlook, and Apple Calendar."],
-          ["🔒 100% Local Privacy", "No third-party backend; credentials and history stay in Windows Credential Manager."],
+          ["⚡", "Built with Rust (~9 MB)", "Instant startup, minimal memory footprint, and a single standalone executable with zero runtime dependencies."],
+          ["📅", "Jalali & Bilingual UI", "Native Shamsi dates, Persian weekdays, and instant فارسی (RTL) / English (LTR) switching."],
+          ["🔮", "Prediction & 7×24 Heatmap", "Analyzes outage history to surface recurring weekday/hour patterns and visual frequency heatmaps."],
+          ["📄", "Multi-Bill Tracking", "Track multiple electricity bills together with a dedicated Bill column in All Bills view."],
+          ["🔔", "System Tray & Windows Toasts", "Live countdown, launch on Windows startup, and native toast alerts before outages begin."],
+          ["🔄", "GitHub Auto-Updater", "Check and install new versions directly from GitHub Releases inside the app."],
         ],
-        compare: [
-          ["🖥️ Windows Desktop (.exe ~9 MB)", "Single standalone executable with system tray, launch on Windows startup, native toast notifications, and no browser CORS limits."],
-          ["🌐 Browser Web App (Zero Install)", "Runs right in your browser with localStorage persistence, full tabs, analytics, .ics export, and JSON import/export."],
+        footer: 'Built with ❤️ & Rust • Auto-updates via GitHub Releases • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">GitHub Repository</a>',
+        pvTableCols: ["Outage Date", "Weekday", "Bill", "Start", "Stop", "Reason"],
+        pvRows: [
+          { today: true, cells: ["1405-09-14", "شنبه", "Home", "15:00", "17:00", "Load Management"] },
+          { today: false, cells: ["1405-09-15", "یکشنبه", "Office", "10:00", "12:00", "Grid Maintenance"] },
+          { today: false, cells: ["1405-09-16", "دوشنبه", "Home", "16:00", "18:00", "Load Management"] },
         ],
-        footer: 'Built with ❤️ & Rust • Data stays locally on your device or browser • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">GitHub Repository</a>',
+        pvPredTitle: "Most likely pattern: شنبه — 15:00 (8 occurrences)",
+        pvStats: [["24", "Total Blackouts"], ["46.5h", "Total Duration"], ["116 min", "Avg Duration"], ["شنبه", "Most Blackouts"]],
       },
     };
 
     let lang = "fa";
+    let pvTab = "planned";
+    let secsLeft = 34 * 60 + 12;
+
+    function renderPreviewPanel() {
+      const c = COPY[lang];
+      const panel = document.getElementById("pv-panel");
+      if (pvTab === "planned") {
+        panel.innerHTML = `<table class="data-table"><thead><tr>${c.pvTableCols.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${c.pvRows.map((r) => `<tr class="${r.today ? "today-row" : ""}">${r.cells.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      } else if (pvTab === "prediction") {
+        panel.innerHTML = `<div class="panel-scroll"><div class="summary-banner"><strong>${c.pvPredTitle}</strong></div><table class="data-table"><thead><tr><th>${c.pvTableCols[1]}</th><th>${c.pvTableCols[3]}</th><th>#</th><th>%</th></tr></thead><tbody><tr><td>شنبه</td><td>15:00 – 17:00</td><td>8</td><td>82%</td></tr><tr><td>دوشنبه</td><td>16:00 – 18:00</td><td>5</td><td>54%</td></tr></tbody></table></div>`;
+      } else if (pvTab === "stats") {
+        panel.innerHTML = `<div class="panel-scroll"><div class="cards-grid">${c.pvStats.map(([v, l]) => `<div class="stat-card"><div class="stat-val">${v}</div><div class="stat-lbl">${l}</div></div>`).join("")}</div></div>`;
+      } else if (pvTab === "heatmap") {
+        const days = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"];
+        const sample = [
+          [0,0,0,1,2,4,2,1,0,0,1,0],
+          [0,1,3,1,0,1,0,2,1,0,0,0],
+          [0,0,0,2,3,2,1,0,0,1,0,0],
+          [0,0,1,0,1,0,0,3,2,0,0,0],
+          [0,0,0,1,2,1,0,0,1,0,0,0],
+          [0,0,0,0,1,0,2,1,0,0,0,0],
+          [0,0,0,0,0,1,0,0,0,0,0,0],
+        ];
+        const col = (v) => v === 0 ? "var(--surface-alt)" : v === 1 ? "#22c55e" : v === 2 ? "#eab308" : v === 3 ? "#f97316" : "#ef4444";
+        let html = '<div class="pv-heatmap"><div></div>';
+        for (let h = 8; h < 20; h++) html += `<div class="hm-head">${h}</div>`;
+        days.forEach((d, r) => {
+          html += `<div class="hm-row-label">${d}</div>`;
+          sample[r].forEach((v) => { html += `<div class="hm-cell" style="background:${col(v)}">${v || ""}</div>`; });
+        });
+        panel.innerHTML = html + "</div>";
+      }
+    }
+
     function render() {
       const c = COPY[lang];
       document.documentElement.lang = lang;
       document.documentElement.dir = c.dir;
       document.getElementById("lang-toggle").textContent = c.toggle;
       document.getElementById("brand-name").textContent = c.brand;
-      document.getElementById("nav-web").textContent = c.navWeb;
+      document.getElementById("nav-dl").textContent = c.navDl;
       document.getElementById("hero-badge").textContent = c.badge;
       document.getElementById("hero-title").textContent = c.title;
       document.getElementById("hero-desc").textContent = c.desc;
-      document.getElementById("cta-web").textContent = c.ctaWeb;
       document.getElementById("cta-dl").textContent = c.ctaDl;
-      document.getElementById("pv-title").textContent = c.pvTitle;
-      document.getElementById("pv-date").textContent = c.pvDate;
-      document.getElementById("pv-today").textContent = c.pvToday;
-      document.getElementById("pv-plan1").textContent = c.pvPlan;
-      document.getElementById("pv-plan2").textContent = c.pvPlan;
-      document.getElementById("pv-status").textContent = c.pvStatus;
-      document.getElementById("pv-cnt").textContent = c.pvCnt;
+      document.getElementById("cta-src").textContent = c.ctaSrc;
+      document.getElementById("win-title").textContent = c.winTitle;
+      document.getElementById("pv-bill-lbl").textContent = c.billLbl;
+      document.getElementById("pv-bill-opt").textContent = c.billOpt;
+      document.getElementById("pt-planned").textContent = c.tabs.planned;
+      document.getElementById("pt-pred").textContent = c.tabs.prediction;
+      document.getElementById("pt-stats").textContent = c.tabs.stats;
+      document.getElementById("pt-hm").textContent = c.tabs.heatmap;
+      document.getElementById("pv-today-badge").textContent = c.todayBadge;
+      document.getElementById("pv-status").textContent = c.status;
+      document.getElementById("feat-heading").textContent = c.featHeading;
+      document.getElementById("feat-sub").textContent = c.featSub;
       document.getElementById("features-grid").innerHTML = c.features
-        .map(([h, p]) => `<div class="feature-card"><h3>${h}</h3><p>${p}</p></div>`)
-        .join("");
-      document.getElementById("compare-strip").innerHTML = c.compare
-        .map(([h, p]) => `<div class="compare-box"><h3>${h}</h3><p style="color:var(--text-muted);font-size:13px;line-height:1.65">${p}</p></div>`)
+        .map(([ic, h, p]) => `<div class="feature-card"><span class="feature-icon">${ic}</span><h3>${h}</h3><p>${p}</p></div>`)
         .join("");
       document.getElementById("footer-text").innerHTML = c.footer;
+      renderPreviewPanel();
+      tickCountdown();
     }
+
+    function tickCountdown() {
+      const h = String(Math.floor(secsLeft / 3600)).padStart(2, "0");
+      const m = String(Math.floor((secsLeft % 3600) / 60)).padStart(2, "0");
+      const s = String(secsLeft % 60).padStart(2, "0");
+      document.getElementById("pv-countdown").textContent = `${COPY[lang].cntPrefix} ${h}:${m}:${s}`;
+    }
+
+    document.getElementById("pv-tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      document.querySelectorAll("#pv-tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      pvTab = btn.dataset.pv;
+      renderPreviewPanel();
+    });
+
     document.getElementById("lang-toggle").addEventListener("click", () => {
       lang = lang === "fa" ? "en" : "fa";
       render();
     });
+
+    setInterval(() => {
+      secsLeft = secsLeft > 1 ? secsLeft - 1 : 34 * 60 + 12;
+      tickCountdown();
+    }, 1000);
+
     render();
   </script>
 </body>
