@@ -1,10 +1,12 @@
 use std::fs;
+use std::io::Write;
 use std::process::Command;
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tauri::{AppHandle, Emitter};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateInfo {
@@ -15,6 +17,13 @@ pub struct UpdateInfo {
     pub html_url: String,
     pub download_url: Option<String>,
     pub asset_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateProgress {
+    pub downloaded: u64,
+    pub total: u64,
+    pub percent: u8,
 }
 
 fn parse_semver(v: &str) -> (u64, u64, u64) {
@@ -74,7 +83,6 @@ pub async fn check_for_updates(github_repo: &str, current_version: &str) -> Resu
         .unwrap_or("")
         .to_string();
 
-    // Prefer a .exe asset, then .zip asset.
     let mut download_url = None;
     let mut asset_name = None;
     if let Some(assets) = body.get("assets").and_then(|a| a.as_array()) {
@@ -107,13 +115,17 @@ pub async fn check_for_updates(github_repo: &str, current_version: &str) -> Resu
     })
 }
 
-pub async fn download_and_apply_update(download_url: &str, asset_name: &str) -> Result<(), String> {
+pub async fn download_and_apply_update(
+    download_url: &str,
+    asset_name: &str,
+    app: &AppHandle,
+) -> Result<(), String> {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(120))
+        .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
-    let resp = client
+    let mut resp = client
         .get(download_url)
         .header(USER_AGENT, "BargheMaa-Updater")
         .send()
@@ -124,15 +136,46 @@ pub async fn download_and_apply_update(download_url: &str, asset_name: &str) -> 
         return Err(format!("Download failed with HTTP {}", resp.status()));
     }
 
-    let bytes = resp
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed reading update payload: {e}"))?;
-
+    let total = resp.content_length().unwrap_or(0);
     let temp_dir = std::env::temp_dir().join("BargheMaaUpdate");
     fs::create_dir_all(&temp_dir).map_err(|e| format!("Temp dir error: {e}"))?;
     let downloaded_path = temp_dir.join(asset_name);
-    fs::write(&downloaded_path, &bytes).map_err(|e| format!("Failed writing update: {e}"))?;
+    let mut file = fs::File::create(&downloaded_path)
+        .map_err(|e| format!("Failed creating update file: {e}"))?;
+
+    let mut downloaded: u64 = 0;
+    let mut last_pct: u8 = 255;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("Download stream error: {e}"))?
+    {
+        file.write_all(&chunk)
+            .map_err(|e| format!("Failed writing update: {e}"))?;
+        downloaded += chunk.len() as u64;
+        let pct = if total > 0 {
+            ((downloaded.saturating_mul(100)) / total).min(100) as u8
+        } else {
+            0
+        };
+        if pct != last_pct {
+            last_pct = pct;
+            let _ = app.emit(
+                "update-progress",
+                UpdateProgress {
+                    downloaded,
+                    total,
+                    percent: pct,
+                },
+            );
+        }
+    }
+    file.flush().map_err(|e| format!("Flush error: {e}"))?;
+    drop(file);
+
+    if downloaded < 100_000 {
+        return Err("Downloaded update file is unexpectedly small; aborting.".into());
+    }
 
     let current_exe = std::env::current_exe().map_err(|e| format!("current_exe error: {e}"))?;
     let exe_dir = current_exe
@@ -151,7 +194,20 @@ pub async fn download_and_apply_update(download_url: &str, asset_name: &str) -> 
                 timeout /t 1 /nobreak >NUL\r\n\
                 goto waitloop\r\n\
             )\r\n\
-            copy /Y \"{src}\" \"{dst}\"\r\n\
+            timeout /t 1 /nobreak >NUL\r\n\
+            set /a tries=0\r\n\
+            :copyloop\r\n\
+            set /a tries+=1\r\n\
+            if exist \"{dst}.old\" del /F /Q \"{dst}.old\" >NUL 2>&1\r\n\
+            move /Y \"{dst}\" \"{dst}.old\" >NUL 2>&1\r\n\
+            copy /Y \"{src}\" \"{dst}\" >NUL 2>&1\r\n\
+            if errorlevel 1 (\r\n\
+                if %tries% LSS 15 (\r\n\
+                    timeout /t 1 /nobreak >NUL\r\n\
+                    goto copyloop\r\n\
+                )\r\n\
+            )\r\n\
+            if exist \"{dst}.old\" del /F /Q \"{dst}.old\" >NUL 2>&1\r\n\
             start \"\" \"{dst}\"\r\n\
             del \"%~f0\"\r\n",
             pid = pid,
@@ -167,6 +223,7 @@ pub async fn download_and_apply_update(download_url: &str, asset_name: &str) -> 
                 timeout /t 1 /nobreak >NUL\r\n\
                 goto waitloop\r\n\
             )\r\n\
+            timeout /t 1 /nobreak >NUL\r\n\
             powershell -NoProfile -Command \"Expand-Archive -Path '{src}' -DestinationPath '{dir}' -Force\"\r\n\
             start \"\" \"{dst}\"\r\n\
             del \"%~f0\"\r\n",
@@ -181,8 +238,18 @@ pub async fn download_and_apply_update(download_url: &str, asset_name: &str) -> 
 
     fs::write(&script_path, script).map_err(|e| format!("Failed creating updater script: {e}"))?;
 
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd")
+            .args(["/C", script_path.to_str().unwrap_or("")])
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| format!("Failed launching updater: {e}"))?;
+    }
+    #[cfg(not(target_os = "windows"))]
     Command::new("cmd")
-        .args(["/C", "start", "", "/MIN", script_path.to_str().unwrap_or("")])
+        .args(["/C", script_path.to_str().unwrap_or("")])
         .spawn()
         .map_err(|e| format!("Failed launching updater: {e}"))?;
 

@@ -264,8 +264,21 @@ async function silentUpdateCheck() {
       btn.onclick = async () => {
         if (info.download_url && info.asset_name) {
           btn.disabled = true;
-          btn.textContent = t().loading;
-          await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+          let unlisten = null;
+          if (window.__TAURI__?.event?.listen) {
+            unlisten = await window.__TAURI__.event.listen("update-progress", (ev) => {
+              const { percent } = ev.payload || {};
+              btn.textContent = `${percent}%`;
+            });
+          }
+          try {
+            await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+          } catch (e) {
+            if (unlisten) unlisten();
+            btn.disabled = false;
+            btn.textContent = isFa ? "دانلود و نصب" : "Update Now";
+            showErrorModal(isFa ? "خطا در بروزرسانی" : "Update Error", String(e));
+          }
         } else if (info.html_url) {
           invoke("open_external_url", { url: info.html_url });
         }
@@ -1668,8 +1681,28 @@ async function openSettingsModal(activePage = "general") {
           btn.className = "btn btn-primary";
           btn.textContent = dict.downloadUpdate;
           btn.onclick = async () => {
-            out.textContent = dict.loading;
-            await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+            btn.disabled = true;
+            out.innerHTML = `<div class="update-progress-wrap"><div class="settings-hint" id="upd-prog-lbl">0%</div><div class="update-progress-bar"><div class="update-progress-fill" id="upd-prog-fill"></div></div></div>`;
+            let unlisten = null;
+            if (window.__TAURI__?.event?.listen) {
+              unlisten = await window.__TAURI__.event.listen("update-progress", (ev) => {
+                const { downloaded, total, percent } = ev.payload || {};
+                const fill = el("upd-prog-fill");
+                const lbl = el("upd-prog-lbl");
+                if (fill) fill.style.width = `${percent}%`;
+                if (lbl) {
+                  const mbD = (downloaded / 1048576).toFixed(1);
+                  const mbT = total ? ` / ${(total / 1048576).toFixed(1)} MB` : " MB";
+                  lbl.textContent = `${percent}% (${mbD}${mbT})`;
+                }
+              });
+            }
+            try {
+              await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+            } catch (e) {
+              if (unlisten) unlisten();
+              out.textContent = String(e);
+            }
           };
           out.appendChild(btn);
         } else if (info.html_url) {

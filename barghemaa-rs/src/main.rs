@@ -735,7 +735,7 @@ async fn check_updates() -> Result<UpdateInfo, String> {
 
 #[tauri::command]
 async fn apply_update(download_url: String, asset_name: String, app: AppHandle) -> Result<(), String> {
-    updater::download_and_apply_update(&download_url, &asset_name).await?;
+    updater::download_and_apply_update(&download_url, &asset_name, &app).await?;
     app.exit(0);
     Ok(())
 }
