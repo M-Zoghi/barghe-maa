@@ -195,10 +195,22 @@ const state = {
   lastRefreshText: null,
   statusMode: "ready",
   billDetailsCache: {},
+  historyQuery: "",
+  lastTrayTip: "",
+  lastTrayTipAt: 0,
+  availableUpdate: null,
 };
 
 const el = (id) => document.getElementById(id);
 const t = () => I18N[state.lang] || I18N.en;
+
+function applyTheme(theme) {
+  if (theme === "dark" || theme === "light") {
+    document.documentElement.dataset.theme = theme;
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+}
 
 function applyLanguage(lang) {
   state.lang = lang === "fa" ? "fa" : "en";
@@ -211,6 +223,7 @@ function applyLanguage(lang) {
   el("btn-refresh").title = dict.tipRefresh;
   el("btn-settings").title = dict.tipSettings;
   el("ctx-copy").textContent = dict.copyAction;
+  if (el("history-search")) el("history-search").placeholder = state.lang === "fa" ? "جستجو در تاریخچه (تاریخ، علت، آدرس...)" : "Search history (date, reason, address...)";
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     const key = btn.dataset.tab;
@@ -233,6 +246,35 @@ function applyLanguage(lang) {
   renderActiveViews();
 }
 
+async function silentUpdateCheck() {
+  try {
+    const info = await invoke("check_updates");
+    if (!info || !info.available) return;
+    state.availableUpdate = info;
+    el("btn-settings")?.classList.add("has-update");
+    const banner = el("update-banner");
+    const txt = el("update-banner-text");
+    const btn = el("btn-banner-update");
+    if (banner && txt && btn) {
+      const isFa = state.lang === "fa";
+      txt.textContent = isFa
+        ? `نسخه جدید ${info.latest_version} منتشر شد!`
+        : `New version ${info.latest_version} is available!`;
+      btn.textContent = isFa ? "دانلود و نصب" : "Update Now";
+      btn.onclick = async () => {
+        if (info.download_url && info.asset_name) {
+          btn.disabled = true;
+          btn.textContent = t().loading;
+          await invoke("apply_update", { downloadUrl: info.download_url, assetName: info.asset_name });
+        } else if (info.html_url) {
+          invoke("open_external_url", { url: info.html_url });
+        }
+      };
+      banner.classList.remove("hidden");
+    }
+  } catch (_) {}
+}
+
 async function init() {
   bindEvents();
   await refreshToday();
@@ -241,6 +283,7 @@ async function init() {
 
   try {
     state.bootstrap = await invoke("get_app_state");
+    applyTheme(state.bootstrap?.config?.theme || "auto");
     applyLanguage(state.bootstrap?.config?.language || "en");
     state.statusMode = "ready"; el("status-text").textContent = t().ready;
 
@@ -256,6 +299,9 @@ async function init() {
       await doRefresh();
     }
     setupAutoRefresh();
+    if (state.bootstrap?.config?.auto_check_updates !== false) {
+      setTimeout(silentUpdateCheck, 3000);
+    }
   } catch (err) {
     setStatus(false, `Startup error: ${err}`);
   }
@@ -271,6 +317,20 @@ function bindEvents() {
   el("btn-info").addEventListener("click", openBillInfoModal);
   el("btn-settings").addEventListener("click", () => openSettingsModal("general"));
   el("modal-close").addEventListener("click", closeModal);
+  el("history-search").addEventListener("input", (e) => {
+    state.historyQuery = e.target.value.trim().toLowerCase();
+    el("history-search-clear").classList.toggle("hidden", !state.historyQuery);
+    const view = state.viewsByBill[state.currentBillId] || { history: [] };
+    renderHistoryFiltered(view.history);
+  });
+  el("history-search-clear").addEventListener("click", () => {
+    state.historyQuery = "";
+    el("history-search").value = "";
+    el("history-search-clear").classList.add("hidden");
+    const view = state.viewsByBill[state.currentBillId] || { history: [] };
+    renderHistoryFiltered(view.history);
+  });
+  el("btn-banner-dismiss").addEventListener("click", () => el("update-banner").classList.add("hidden"));
   el("modal-backdrop").addEventListener("click", (e) => {
     if (e.target === el("modal-backdrop")) closeModal();
   });
@@ -413,7 +473,7 @@ function renderActiveViews() {
   const view = state.viewsByBill[state.currentBillId] || { current: [], planned: [], history: [] };
   renderBlackoutTable("table-planned", view.planned);
   renderBlackoutTable("table-current", view.current);
-  renderBlackoutTable("table-history", view.history);
+  renderHistoryFiltered(view.history);
   renderPrediction(view.history);
   renderStatistics(view.history);
   renderHeatmap(view.history);
@@ -437,6 +497,27 @@ function billDisplayName(billId) {
   if (!billId) return "—";
   const b = (state.bootstrap?.config?.bills || []).find((x) => x.bill_id === billId);
   return b ? (b.label || b.bill_id) : billId;
+}
+
+function renderHistoryFiltered(rows) {
+  const q = state.historyQuery;
+  if (!q) {
+    renderBlackoutTable("table-history", rows);
+    return;
+  }
+  const filtered = (rows || []).filter((r) => {
+    const lbl = billDisplayName(r.bill_id).toLowerCase();
+    return (
+      (r.outage_date || "").toLowerCase().includes(q) ||
+      (r.weekday || "").toLowerCase().includes(q) ||
+      (r.reason_outage || "").toLowerCase().includes(q) ||
+      (r.registrar || "").toLowerCase().includes(q) ||
+      (r.outage_number || "").toLowerCase().includes(q) ||
+      (r.address || "").toLowerCase().includes(q) ||
+      lbl.includes(q)
+    );
+  });
+  renderBlackoutTable("table-history", filtered);
 }
 
 function renderBlackoutTable(tableId, rows) {
@@ -531,19 +612,32 @@ function computeNextBlackout() {
 
 function updateCountdown() {
   const dict = t();
+const syncTrayTip = (tip, force = false) => {
+    const full = `Barghe Maa — ${tip}`;
+    const nowMs = Date.now();
+    if (full !== state.lastTrayTip && (force || nowMs - state.lastTrayTipAt >= 5000)) {
+      state.lastTrayTip = full;
+      state.lastTrayTipAt = nowMs;
+      invoke("set_tray_tooltip", { text: full }).catch(() => {});
+    }
+  };
   if (!state.nextBlackoutEpochMs) {
     el("countdown-label").textContent = dict.noUpcoming;
+    syncTrayTip(dict.noUpcoming, true);
     return;
   }
   const diffSec = Math.floor((state.nextBlackoutEpochMs - Date.now()) / 1000);
-  if (diffSec <= 0) {
+if (diffSec <= 0) {
     el("countdown-label").textContent = dict.inProgress;
+    syncTrayTip(dict.inProgress, true);
     return;
   }
   const h = Math.floor(diffSec / 3600);
   const m = Math.floor((diffSec % 3600) / 60);
   const s = diffSec % 60;
-  el("countdown-label").textContent = `${dict.nextIn} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  const cntText = ${dict.nextIn} ::;
+  el("countdown-label").textContent = cntText;
+  syncTrayTip(cntText, false);
 
   const cfg = state.bootstrap?.config;
   if (cfg && !cfg.notifications_muted) {
@@ -897,6 +991,9 @@ function openLoginModal() {
       renderBillsDropdown();
       await doRefresh();
       setupAutoRefresh();
+    if (state.bootstrap?.config?.auto_check_updates !== false) {
+      setTimeout(silentUpdateCheck, 3000);
+    }
     } catch (err) {
       el("login-msg").textContent = `${state.lang === "fa" ? "خطا:" : "Error:"} ${err}`;
     }
@@ -962,6 +1059,9 @@ function openLoginModal() {
     renderBillsDropdown();
     await doRefresh();
     setupAutoRefresh();
+    if (state.bootstrap?.config?.auto_check_updates !== false) {
+      setTimeout(silentUpdateCheck, 3000);
+    }
   });
 }
 
@@ -1043,6 +1143,17 @@ async function openSettingsModal(activePage = "general") {
               <select id="set-lang" class="form-input" style="width:160px">
                 <option value="en" ${state.lang === "en" ? "selected" : ""}>English</option>
                 <option value="fa" ${state.lang === "fa" ? "selected" : ""}>فارسی (Persian)</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div>
+                <strong>${isFa ? "تم برنامه" : "Theme"}</strong>
+                <div class="settings-hint">${isFa ? "حالت روشن، تیره یا هماهنگ با ویندوز" : "Follow Windows or force Dark / Light mode"}</div>
+              </div>
+              <select id="set-theme" class="form-input" style="width:160px">
+                <option value="auto" ${(cfg.theme || "auto") === "auto" ? "selected" : ""}>${isFa ? "خودکار (ویندوز)" : "Auto (System)"}</option>
+                <option value="dark" ${cfg.theme === "dark" ? "selected" : ""}>${isFa ? "تیره" : "Dark"}</option>
+                <option value="light" ${cfg.theme === "light" ? "selected" : ""}>${isFa ? "روشن" : "Light"}</option>
               </select>
             </div>
           </div>
@@ -1190,6 +1301,7 @@ async function openSettingsModal(activePage = "general") {
           <div class="settings-card">
             <div><strong>BargheMaa v${escapeHtml(state.bootstrap.version)}</strong></div>
             <div class="settings-hint">${isFa ? "منبع داده: سرویس ساپا (Saapa API)" : "Data source: Saapa API"}</div>
+            <label class="checkbox-row"><input id="set-auto-update" type="checkbox"  /> </label>
             <div class="row-gap">
               <button id="btn-check-update" class="btn btn-primary">${dict.checkUpdates}</button>
             </div>
@@ -1300,6 +1412,10 @@ async function openSettingsModal(activePage = "general") {
     .catch(() => {});
 
   // Live language preview & save when user switches language in General.
+  el("set-theme").addEventListener("change", (e) => {
+    applyTheme(e.target.value);
+  });
+
   el("set-lang").addEventListener("change", async (e) => {
     const newLang = e.target.value;
     applyLanguage(newLang);
@@ -1309,6 +1425,8 @@ async function openSettingsModal(activePage = "general") {
         ...state.bootstrap.config,
         github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
         language: newLang,
+        theme: el("set-theme")?.value || cfg.theme || "auto",
+        auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
       },
     }).catch(() => {});
     openSettingsModal("general");
@@ -1471,6 +1589,8 @@ async function openSettingsModal(activePage = "general") {
         per_bill_reminders: perBillDraft,
         github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
         language: newLang,
+        theme: el("set-theme")?.value || cfg.theme || "auto",
+        auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
       },
     });
     const startupEnabled = el("set-win-startup").checked;
@@ -1480,6 +1600,9 @@ async function openSettingsModal(activePage = "general") {
     });
     applyLanguage(newLang);
     setupAutoRefresh();
+    if (state.bootstrap?.config?.auto_check_updates !== false) {
+      setTimeout(silentUpdateCheck, 3000);
+    }
     closeModal();
   });
 

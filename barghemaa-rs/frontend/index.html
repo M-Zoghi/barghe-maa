@@ -32,6 +32,15 @@
       <div id="today-label" class="today-label" title=""></div>
     </nav>
 
+    <!-- Update Banner (shown when silent startup check finds a newer release) -->
+    <div id="update-banner" class="update-banner hidden">
+      <span id="update-banner-text"></span>
+      <div class="row-gap">
+        <button id="btn-banner-update" class="btn btn-primary"></button>
+        <button id="btn-banner-dismiss" class="icon-btn">✕</button>
+      </div>
+    </div>
+
     <!-- Main Tab Panels -->
     <main class="tab-panels">
       <section id="tab-planned" class="tab-panel active">
@@ -41,6 +50,10 @@
         <div class="table-wrap"><table class="data-table" id="table-current"></table></div>
       </section>
       <section id="tab-history" class="tab-panel">
+        <div class="history-search-bar">
+          <input id="history-search" class="form-input" style="flex:1" placeholder="Search history..." />
+          <button id="history-search-clear" class="icon-btn hidden" title="Clear">✕</button>
+        </div>
         <div class="table-wrap"><table class="data-table" id="table-history"></table></div>
       </section>
 

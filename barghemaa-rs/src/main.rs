@@ -75,6 +75,8 @@ struct SettingsUpdate {
     per_bill_reminders: HashMap<String, Vec<u64>>,
     github_repo: String,
     language: String,
+    theme: String,
+    auto_check_updates: bool,
 }
 
 #[tauri::command]
@@ -395,6 +397,8 @@ fn save_settings(settings: SettingsUpdate, state: State<AppState>) -> Result<App
     cfg_mgr.config.per_bill_reminders = settings.per_bill_reminders;
     cfg_mgr.config.github_repo = settings.github_repo.trim().to_string();
     cfg_mgr.config.language = if settings.language == "fa" { "fa".into() } else { "en".into() };
+    cfg_mgr.config.theme = match settings.theme.as_str() { "dark" => "dark".into(), "light" => "light".into(), _ => "auto".into() };
+    cfg_mgr.config.auto_check_updates = settings.auto_check_updates;
     cfg_mgr.save()?;
     Ok(cfg_mgr.config.clone())
 }
@@ -658,6 +662,13 @@ fn reorder_bills(bill_ids: Vec<String>, state: State<AppState>) -> Result<Vec<Bi
 }
 
 #[tauri::command]
+fn set_tray_tooltip(text: String, app: AppHandle) {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let _ = tray.set_tooltip(Some(&text));
+    }
+}
+
+#[tauri::command]
 fn test_notification() {
     send_notification(
         "Barghe Maa Test".into(),
@@ -741,6 +752,13 @@ fn main() {
     let history = HistoryStore::load();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+            }
+        }))
         .manage(AppState {
             config: Mutex::new(config_mgr),
             history: Mutex::new(history),
@@ -751,7 +769,7 @@ fn main() {
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id("main-tray")
                 .menu(&menu)
                 .tooltip("Barghe Maa")
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -841,6 +859,7 @@ fn main() {
             clear_logs,
             get_windows_startup,
             set_windows_startup,
+            set_tray_tooltip,
             test_notification,
             send_notification,
             check_updates,

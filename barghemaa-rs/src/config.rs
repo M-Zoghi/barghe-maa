@@ -33,6 +33,8 @@ pub struct AppConfig {
     pub per_bill_reminders: HashMap<String, Vec<u64>>,
     pub github_repo: String,
     pub language: String,
+    pub theme: String,
+    pub auto_check_updates: bool,
     #[serde(skip_serializing)]
     pub bearer_token: String,
 }
@@ -55,6 +57,8 @@ impl Default for AppConfig {
             per_bill_reminders: HashMap::new(),
             github_repo: "M-Zoghi/barghe-maa".to_string(),
             language: "en".to_string(),
+            theme: "auto".to_string(),
+            auto_check_updates: true,
             bearer_token: String::new(),
         }
     }
@@ -179,6 +183,15 @@ impl ConfigManager {
                 cfg.github_repo = v.clone();
             }
         }
+        if let Some(v) = raw_kv.get("theme") {
+            let th = v.trim().to_lowercase();
+            if th == "dark" || th == "light" || th == "auto" {
+                cfg.theme = th;
+            }
+        }
+        if let Some(v) = raw_kv.get("auto_check_updates") {
+            cfg.auto_check_updates = parse_bool(v, true);
+        }
         if let Some(v) = raw_kv.get("language") {
             let l = v.trim().to_lowercase();
             if l == "fa" || l == "en" {
@@ -266,6 +279,10 @@ impl ConfigManager {
             .insert("github_repo".into(), self.config.github_repo.clone());
         self.raw_kv
             .insert("language".into(), self.config.language.clone());
+        self.raw_kv
+            .insert("theme".into(), self.config.theme.clone());
+        self.raw_kv
+            .insert("auto_check_updates".into(), bool_to_ini(self.config.auto_check_updates));
 
         if !self.config.bearer_token.is_empty() {
             if save_token_to_keyring(&self.config.bearer_token) {
