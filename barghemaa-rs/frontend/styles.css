@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("fonts/Vazirmatn.woff2") format("woff2-variations"),
+       url("fonts/Vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg: #f6f4ef;
   --surface: #ffffff;
@@ -59,7 +67,7 @@
 }
 
 body {
-  font-family: "Segoe UI", "Tahoma", sans-serif;
+  font-family: "Segoe UI", "Vazirmatn", sans-serif;
   font-size: 13px;
   background: var(--bg);
   color: var(--text);
@@ -69,7 +77,7 @@ body {
 }
 
 html[lang="fa"] body {
-  font-family: "Tahoma", "Segoe UI", sans-serif;
+  font-family: "Vazirmatn", "Segoe UI", sans-serif;
 }
 
 button, input, select, textarea {
