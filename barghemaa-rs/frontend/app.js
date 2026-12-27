@@ -258,9 +258,7 @@ function applyLanguage(lang) {
     hmLegend[2].textContent = dict.hmHigh;
   }
   if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshDate) { state.lastRefreshText = formatTimeForLang(state.lastRefreshDate, state.lang); el("status-text").textContent = ${dict.lastUpdate} ; }
-  if (false) {
-  }
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshDate) { state.lastRefreshText = formatTimeForLang(state.lastRefreshDate, state.lang); el("status-text").textContent = `${dict.lastUpdate} ${state.lastRefreshText}`; }
 
   refreshToday();
   renderBillsDropdown();
@@ -674,7 +672,7 @@ if (diffSec <= 0) {
   const h = Math.floor(diffSec / 3600);
   const m = Math.floor((diffSec % 3600) / 60);
   const s = diffSec % 60;
-  const cntText = ${dict.nextIn} ::;
+  const cntText = fmtNum(`${dict.nextIn} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`);
   el("countdown-label").textContent = cntText;
   syncTrayTip(cntText, false);
 
