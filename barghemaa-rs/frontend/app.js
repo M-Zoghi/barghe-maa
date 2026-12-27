@@ -45,7 +45,7 @@ const I18N = {
     predEmpty: "Not enough history yet to predict blackout patterns.",
     predMostLikely: "Most likely pattern:",
     predOccurrences: "occurrences",
-    predCols: ["Weekday", "Start Window", "Count", "Avg Duration", "Confidence"],
+    predCols: ["Weekday", "Start Window", "Next Predicted", "Count", "Avg Duration", "Confidence"],
     statTotal: "Total Blackouts",
     statDuration: "Total Duration",
     statAvg: "Avg Duration",
@@ -133,7 +133,7 @@ const I18N = {
     predEmpty: "هنوز تاریخچه کافی برای پیش‌بینی الگوی قطعی وجود ندارد.",
     predMostLikely: "محتمل‌ترین الگو:",
     predOccurrences: "بار تکرار",
-    predCols: ["روز هفته", "بازه شروع", "تعداد", "میانگین مدت", "اطمینان"],
+    predCols: ["روز هفته", "بازه شروع", "پیش‌بینی بعدی", "تعداد", "میانگین مدت", "اطمینان"],
     statTotal: "کل قطعی‌ها",
     statDuration: "مجموع مدت",
     statAvg: "میانگین مدت",
@@ -657,44 +657,92 @@ if (diffSec <= 0) {
   }
 }
 
+function gregorianToJalaliStr(d) {
+  const gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate();
+  const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  const gy2 = gm > 2 ? gy + 1 : gy;
+  let days = 355666 + 365 * gy + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100) + Math.floor((gy2 + 399) / 400) + gd + gdm[gm - 1];
+  let jy = -1595 + 33 * Math.floor(days / 12053);
+  days %= 12053;
+  jy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) { jy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+  const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+  const jd = days < 186 ? 1 + (days % 31) : 1 + ((days - 186) % 30);
+  return `${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`;
+}
+
+function nextOccurrenceForPattern(wIdxFa, hour) {
+  const now = new Date();
+  const todayWIdx = (now.getDay() + 1) % 7;
+  let daysAhead = (wIdxFa - todayWIdx + 7) % 7;
+  const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead, hour, 0, 0, 0);
+  if (cand.getTime() <= now.getTime()) {
+    cand.setDate(cand.getDate() + 7);
+  }
+  return cand;
+}
+
 function renderPrediction(history) {
   const dict = t();
+  const isFa = state.lang === "fa";
   const summaryEl = el("prediction-summary");
   const table = el("table-prediction");
-  if (!history || history.length === 0) {
+  const limit = state.bootstrap?.config?.prediction_history_limit || 0;
+  const slice = limit > 0 ? (history || []).slice(-limit) : (history || []);
+
+  if (slice.length === 0) {
     summaryEl.textContent = dict.predEmpty;
     table.innerHTML = "";
     return;
   }
 
+  const nowMs = Date.now();
+  const halfLifeMs = 21 * 86400000; // 21-day exponential recency decay
   const patterns = new Map();
-  for (const b of history) {
+
+  for (const b of slice) {
     if (!b.weekday || !b.outage_time) continue;
+    const wIdx = WEEKDAYS_FA.indexOf(b.weekday);
     const hour = parseInt(b.outage_time.split(":")[0], 10);
-    if (Number.isNaN(hour)) continue;
-    const key = `${b.weekday}|${hour}`;
+    if (wIdx < 0 || Number.isNaN(hour)) continue;
+    const key = `${wIdx}|${hour}`;
     if (!patterns.has(key)) {
-      patterns.set(key, { weekday: b.weekday, hour, count: 0, durations: [] });
+      patterns.set(key, { wIdx, weekday: b.weekday, hour, count: 0, weight: 0, durations: [] });
     }
     const p = patterns.get(key);
     p.count += 1;
+    const ageMs = b.start_epoch_ms ? Math.max(0, nowMs - b.start_epoch_ms) : halfLifeMs;
+    p.weight += Math.exp((-ageMs / halfLifeMs) * Math.LN2);
     if (b.duration_minutes != null) p.durations.push(b.duration_minutes);
   }
 
-  const list = [...patterns.values()].sort((a, b) => b.count - a.count);
+  const list = [...patterns.values()]
+    .map((p) => {
+      const nextDate = nextOccurrenceForPattern(p.wIdx, p.hour);
+      return {
+        ...p,
+        nextMs: nextDate.getTime(),
+        nextJalali: gregorianToJalaliStr(nextDate),
+      };
+    })
+    .sort((a, b) => b.weight - a.weight || a.nextMs - b.nextMs);
+
+  const maxWeight = list[0]?.weight || 1;
   const top = list[0];
   if (top) {
-    summaryEl.innerHTML = `<strong>${dict.predMostLikely}</strong> ${top.weekday} — <strong>${String(top.hour).padStart(2, "0")}:00</strong> (${top.count} ${dict.predOccurrences})`;
+    const topHour = `${String(top.hour).padStart(2, "0")}:00`;
+    summaryEl.innerHTML = `<strong>${dict.predMostLikely}</strong> ${top.weekday} (${top.nextJalali}) — <strong>${topHour}</strong> (${top.count} ${dict.predOccurrences})`;
   }
 
-  const total = history.length;
   let html = `<thead><tr>${dict.predCols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
   for (const p of list.slice(0, 20)) {
     const avgDur = p.durations.length
       ? `${Math.round(p.durations.reduce((a, c) => a + c, 0) / p.durations.length)} ${dict.minUnit}`
       : "—";
-    const conf = `${Math.min(99, Math.round((p.count / total) * 100 * 2))}%`;
-    html += `<tr><td>${p.weekday}</td><td>${String(p.hour).padStart(2, "0")}:00 – ${String((p.hour + 1) % 24).padStart(2, "0")}:00</td><td>${p.count}</td><td>${avgDur}</td><td>${conf}</td></tr>`;
+    const confPct = Math.min(96, Math.round((p.weight / maxWeight) * 80 + Math.min(p.count, 5) * 3));
+    const winStr = `${String(p.hour).padStart(2, "0")}:00 – ${String((p.hour + 1) % 24).padStart(2, "0")}:00`;
+    html += `<tr><td>${p.weekday}</td><td>${winStr}</td><td>${p.nextJalali}</td><td>${p.count}</td><td>${avgDur}</td><td>${confPct}%</td></tr>`;
   }
   html += "</tbody>";
   table.innerHTML = html;
