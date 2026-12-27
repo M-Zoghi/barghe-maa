@@ -517,51 +517,76 @@ fn export_ics(
     Ok(lines.join("\r\n"))
 }
 
-#[tauri::command]
-fn get_windows_startup() -> bool {
-    let out = std::process::Command::new("reg")
-        .args([
-            "query",
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-            "/v",
-            "BargheMaa",
-        ])
-        .output();
-    matches!(out, Ok(o) if o.status.success())
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn run_reg_hidden(args: &[&str]) -> std::io::Result<std::process::Output> {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new("reg");
+    cmd.args(args);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd.output()
 }
 
 #[tauri::command]
-fn set_windows_startup(enabled: bool) -> Result<(), String> {
+fn get_windows_startup() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let exe_str = exe.to_string_lossy().to_lowercase();
+    let Ok(out) = run_reg_hidden(&[
+        "query",
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+        "/v",
+        "BargheMaa",
+    ]) else {
+        return false;
+    };
+    if !out.status.success() {
+        return false;
+    }
+    let stdout = String::from_utf8_lossy(&out.stdout).to_lowercase();
+    stdout.contains(&exe_str)
+}
+
+#[tauri::command]
+fn set_windows_startup(enabled: bool, state: State<AppState>) -> Result<(), String> {
     if enabled {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let val = format!("\"{}\" -s", exe.display());
-        let status = std::process::Command::new("reg")
-            .args([
-                "add",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                "/v",
-                "BargheMaa",
-                "/t",
-                "REG_SZ",
-                "/d",
-                &val,
-                "/f",
-            ])
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !status.success() {
+        let start_min = state
+            .config
+            .lock()
+            .map(|c| c.config.start_minimized)
+            .unwrap_or(false);
+        let val = if start_min {
+            format!("\"{}\" -s", exe.display())
+        } else {
+            format!("\"{}\"", exe.display())
+        };
+        let out = run_reg_hidden(&[
+            "add",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+            "/v",
+            "BargheMaa",
+            "/t",
+            "REG_SZ",
+            "/d",
+            &val,
+            "/f",
+        ])
+        .map_err(|e| e.to_string())?;
+        if !out.status.success() {
             return Err("Failed to write Windows startup registry key".into());
         }
     } else {
-        let _ = std::process::Command::new("reg")
-            .args([
-                "delete",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                "/v",
-                "BargheMaa",
-                "/f",
-            ])
-            .status();
+        let _ = run_reg_hidden(&[
+            "delete",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+            "/v",
+            "BargheMaa",
+            "/f",
+        ]);
     }
     Ok(())
 }
@@ -767,6 +792,18 @@ fn main() {
             if start_minimized {
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.hide();
+                }
+                let show_balloon = app
+                    .state::<AppState>()
+                    .config
+                    .lock()
+                    .map(|c| c.config.tray_balloon)
+                    .unwrap_or(false);
+                if show_balloon {
+                    send_notification(
+                        "Barghe Maa".into(),
+                        "Running in the system tray.".into(),
+                    );
                 }
             }
 

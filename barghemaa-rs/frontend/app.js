@@ -187,6 +187,8 @@ const state = {
   currentBillId: "__all__",
   sortState: {},
   nextBlackoutEpochMs: null,
+  nextBlackoutBillId: null,
+  lastRefreshAtMs: 0,
   firedReminders: new Set(),
   ctxTarget: null,
   lang: "en",
@@ -284,6 +286,21 @@ function bindEvents() {
   });
 
   document.addEventListener("click", () => el("context-menu").classList.add("hidden"));
+  window.addEventListener("online", () => {
+    if (state.bootstrap?.config?.refresh_on_reconnect && state.bootstrap?.has_credentials) {
+      doRefresh();
+    }
+  });
+  window.addEventListener("focus", () => {
+    if (
+      state.bootstrap?.config?.refresh_on_focus &&
+      state.bootstrap?.has_credentials &&
+      Date.now() - state.lastRefreshAtMs > 60000
+    ) {
+      doRefresh();
+    }
+  });
+
   el("ctx-copy").addEventListener("click", () => {
     if (!state.ctxTarget) return;
     const b = state.ctxTarget;
@@ -334,6 +351,7 @@ async function doRefresh() {
 
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     state.lastRefreshText = now;
+    state.lastRefreshAtMs = Date.now();
     if (res.errors && res.errors.length > 0) {
       setStatus(false, `${res.errors[0]}`);
       showErrorModal(
@@ -496,9 +514,11 @@ function computeNextBlackout() {
     .filter((b) => b.start_epoch_ms && b.start_epoch_ms > now)
     .sort((a, b) => a.start_epoch_ms - b.start_epoch_ms);
 
-  const next = candidates[0]?.start_epoch_ms || null;
+  const nextObj = candidates[0] || null;
+  const next = nextObj?.start_epoch_ms || null;
   if (next !== state.nextBlackoutEpochMs) {
     state.nextBlackoutEpochMs = next;
+    state.nextBlackoutBillId = nextObj?.bill_id || null;
     state.firedReminders.clear();
   }
   updateCountdown();
@@ -522,7 +542,11 @@ function updateCountdown() {
 
   const cfg = state.bootstrap?.config;
   if (cfg && !cfg.notifications_muted) {
-    for (const mins of cfg.notification_reminders || [30]) {
+    const perBill = cfg.per_bill_reminders || {};
+    const billRems = state.nextBlackoutBillId && Object.prototype.hasOwnProperty.call(perBill, state.nextBlackoutBillId)
+      ? perBill[state.nextBlackoutBillId]
+      : (cfg.notification_reminders || [30]);
+    for (const mins of billRems) {
       if (diffSec <= mins * 60 && !state.firedReminders.has(mins)) {
         state.firedReminders.add(mins);
         invoke("send_notification", {
@@ -714,34 +738,93 @@ async function probeBillDetailsAvailability() {
   }
 }
 
+function formatBillDetailsRows(data, isFa) {
+  const rows = [];
+  const add = (enLbl, faLbl, val, highlight = false) => {
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      rows.push({ label: isFa ? faLbl : enLbl, value: String(val), highlight });
+    }
+  };
+  const fullName = `${(data.customer_name || "").trim()} ${(data.customer_family || "").trim()}`.trim();
+  add("Customer", "نام مشترک", fullName);
+  add("City / Company", "شرکت توزیع / شهر", data.company_name);
+  add("District", "منطقه", data.city);
+  add("Address", "آدرس", data.service_add);
+  add("Tariff", "تعرفه", data.tariff_type_name);
+  if (data.total_use) add("Total Usage", "مصرف کل", `${data.total_use} ${isFa ? "کیلووات‌ساعت" : "kWh"}`);
+  if (data.avg_usage_step) add("Avg Usage Step", "میانگین مصرف", `${data.avg_usage_step} ${isFa ? "کیلووات‌ساعت" : "kWh"}`);
+  const debt = Number(data.total_bill_debt || 0);
+  if (debt > 0) {
+    add("Unpaid Balance", "بدهی پرداخت‌نشده", `${debt.toLocaleString()} ${isFa ? "ریال" : "IRR"}`, true);
+  } else {
+    add("Unpaid Balance", "وضعیت بدهی", isFa ? "۰ (پرداخت شده)" : "0 (paid)");
+  }
+  add("Payment Deadline", "مهلت پرداخت", data.payment_dead_line);
+  add("Meter Serial", "شماره سریال کنتور", data.serial_number);
+  if (data.amper) add("Amperage", "آمپر", `${data.amper} ${isFa ? "آمپر" : "A"}`);
+  if (data.Phase) add("Phase", "فاز", data.Phase);
+  if (data.voltage_type) add("Voltage Type", "نوع ولتاژ", data.voltage_type);
+  add("Company Address", "آدرس اداره برق", data.company_address);
+  add("Company Phone", "تلفن اداره برق", data.company_phone);
+  add("Usage Pattern", "الگوی مصرف", data.pattern_message);
+  add("Bill ID", "شناسه قبض", data.bill_identifier);
+
+  const knownKeys = new Set([
+    "customer_name", "customer_family", "company_name", "city", "service_add",
+    "tariff_type_name", "total_use", "avg_usage_step", "total_bill_debt",
+    "payment_dead_line", "serial_number", "amper", "Phase", "voltage_type",
+    "company_address", "company_phone", "pattern_message", "bill_identifier",
+  ]);
+  for (const [k, v] of Object.entries(data)) {
+    if (!knownKeys.has(k) && v !== null && v !== undefined && String(v).trim() !== "") {
+      rows.push({ label: k, value: String(v), highlight: false });
+    }
+  }
+  return rows;
+}
+
 async function openBillInfoModal() {
   const dict = t();
+  const isFa = state.lang === "fa";
   const bills = state.bootstrap?.config?.bills || [];
   let billId = state.currentBillId;
+  const showBillPicker = (billId === "__all__" || billId === "__others__") && bills.length > 1;
   if (billId === "__all__" || billId === "__others__") billId = bills[0]?.bill_id || "";
   if (!billId) {
     openModal(dict.billDetails, `<p>${dict.noBill}</p>`);
     return;
   }
-  const renderRows = (data) => {
-    const rows = Object.entries(data)
-      .map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(String(v ?? ""))}</td></tr>`)
+
+  const pickerHtml = showBillPicker
+    ? `<div class="row-gap"><label><strong>${dict.billLabel}</strong></label><select id="info-bill-pick" class="form-input" style="flex:1">${bills.map((b) => `<option value="${escapeHtml(b.bill_id)}" ${b.bill_id === billId ? "selected" : ""}>${escapeHtml(b.label || b.bill_id)}</option>`).join("")}</select></div>`
+    : "";
+
+  openModal(dict.billDetails, `${pickerHtml}<div id="info-table-wrap"><p>${dict.loading}</p></div>`);
+
+  const loadForBill = async (targetId) => {
+    const wrap = el("info-table-wrap");
+    if (!wrap) return;
+    let data = state.billDetailsCache[targetId];
+    if (!data) {
+      wrap.innerHTML = `<p>${dict.loading}</p>`;
+      try {
+        data = await invoke("get_power_bill_data", { billId: targetId });
+        state.billDetailsCache[targetId] = data;
+      } catch (err) {
+        wrap.innerHTML = `<p style="color:var(--danger)">${escapeHtml(String(err))}</p>`;
+        return;
+      }
+    }
+    const rows = formatBillDetailsRows(data, isFa)
+      .map((r) => `<tr${r.highlight ? ' style="background:rgba(220,38,38,0.12);color:var(--danger);font-weight:700"' : ""}><td><strong>${escapeHtml(r.label)}</strong></td><td>${escapeHtml(r.value)}</td></tr>`)
       .join("");
-    el("modal-body").innerHTML = `<div class="table-wrap"><table class="data-table"><tbody>${rows}</tbody></table></div>`;
+    wrap.innerHTML = `<div class="table-wrap"><table class="data-table"><tbody>${rows}</tbody></table></div>`;
   };
-  if (state.billDetailsCache[billId]) {
-    openModal(dict.billDetails, "");
-    renderRows(state.billDetailsCache[billId]);
-    return;
+
+  if (showBillPicker && el("info-bill-pick")) {
+    el("info-bill-pick").addEventListener("change", (e) => loadForBill(e.target.value));
   }
-  openModal(dict.billDetails, `<p>${dict.loading}</p>`);
-  try {
-    const data = await invoke("get_power_bill_data", { billId });
-    state.billDetailsCache[billId] = data;
-    renderRows(data);
-  } catch (err) {
-    el("modal-body").innerHTML = `<p style="color:var(--danger)">${escapeHtml(String(err))}</p>`;
-  }
+  await loadForBill(billId);
 }
 
 function openLoginModal() {
@@ -1358,7 +1441,6 @@ async function openSettingsModal(activePage = "general") {
     }
 
     const newLang = el("set-lang").value;
-    await invoke("set_windows_startup", { enabled: el("set-win-startup").checked }).catch(() => {});
 
     state.bootstrap.config = await invoke("save_settings", {
       settings: {
@@ -1376,6 +1458,11 @@ async function openSettingsModal(activePage = "general") {
         github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
         language: newLang,
       },
+    });
+    const startupEnabled = el("set-win-startup").checked;
+    state.winStartup = startupEnabled;
+    await invoke("set_windows_startup", { enabled: startupEnabled }).catch((err) => {
+      showErrorModal(isFa ? "خطا در اجرای خودکار" : "Startup Error", String(err));
     });
     applyLanguage(newLang);
     setupAutoRefresh();
