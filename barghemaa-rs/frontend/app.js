@@ -449,11 +449,17 @@ function renderBlackoutTable(tableId, rows) {
     : BASE_BLACKOUT_COL_KEYS;
 
   const enriched = rows.map((r) => ({ ...r, bill_label: billDisplayName(r.bill_id) }));
-  const sort = state.sortState[tableId] || { key: "outage_date", dir: -1 };
+  const defaultDir = tableId === "table-history" ? -1 : 1;
+  const sort = state.sortState[tableId] || { key: "outage_date", dir: defaultDir };
   const sorted = [...enriched].sort((a, b) => {
     const av = String(a[sort.key] || "");
     const bv = String(b[sort.key] || "");
-    return av.localeCompare(bv) * sort.dir;
+    const cmp = av.localeCompare(bv);
+    if (cmp !== 0) return cmp * sort.dir;
+    if (sort.key === "outage_date") {
+      return String(a.outage_time || "").localeCompare(String(b.outage_time || "")) * sort.dir;
+    }
+    return 0;
   });
 
   let html = "<thead><tr>";
