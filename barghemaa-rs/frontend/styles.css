@@ -516,13 +516,13 @@ button, input, select, textarea {
   border-radius: 12px;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
 .settings-layout {
   display: flex;
   gap: 16px;
-  min-height: 380px;
+  height: 410px;
 }
 
 .settings-nav {
@@ -575,6 +575,7 @@ button, input, select, textarea {
   display: none;
   flex-direction: column;
   gap: 12px;
+  contain: layout style;
 }
 
 .settings-page.active {
