@@ -193,6 +193,7 @@ const state = {
   ctxTarget: null,
   lang: "en",
   lastRefreshText: null,
+  lastRefreshDate: null,
   statusMode: "ready",
   billDetailsCache: {},
   historyQuery: "",
@@ -210,6 +211,15 @@ function applyTheme(theme) {
   } else {
     delete document.documentElement.dataset.theme;
   }
+}
+
+function formatTimeForLang(d, lang) {
+  if (!d) return "";
+  return d.toLocaleTimeString(lang === "fa" ? "fa-IR" : "en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 function applyLanguage(lang) {
@@ -238,7 +248,7 @@ function applyLanguage(lang) {
     hmLegend[2].textContent = dict.hmHigh;
   }
   if (state.statusMode === "ready") el("status-text").textContent = dict.ready;
-  else if (state.statusMode === "lastUpdate" && state.lastRefreshText) el("status-text").textContent = `${dict.lastUpdate} ${state.lastRefreshText}`;
+  else if (state.statusMode === "lastUpdate" && state.lastRefreshDate) { state.lastRefreshText = formatTimeForLang(state.lastRefreshDate, state.lang); el("status-text").textContent = ${dict.lastUpdate} ; }
   if (false) {
   }
 
@@ -421,7 +431,9 @@ async function doRefresh() {
     renderBillsDropdown();
     renderActiveViews();
 
-    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const nowDate = new Date();
+    state.lastRefreshDate = nowDate;
+    const now = formatTimeForLang(nowDate, state.lang);
     state.lastRefreshText = now;
     state.lastRefreshAtMs = Date.now();
     if (res.errors && res.errors.length > 0) {
