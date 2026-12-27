@@ -77,6 +77,7 @@ struct SettingsUpdate {
     language: String,
     theme: String,
     auto_check_updates: bool,
+    persian_digits: bool,
 }
 
 #[tauri::command]
@@ -399,6 +400,7 @@ fn save_settings(settings: SettingsUpdate, state: State<AppState>) -> Result<App
     cfg_mgr.config.language = if settings.language == "fa" { "fa".into() } else { "en".into() };
     cfg_mgr.config.theme = match settings.theme.as_str() { "dark" => "dark".into(), "light" => "light".into(), _ => "auto".into() };
     cfg_mgr.config.auto_check_updates = settings.auto_check_updates;
+    cfg_mgr.config.persian_digits = settings.persian_digits;
     cfg_mgr.save()?;
     Ok(cfg_mgr.config.clone())
 }

@@ -35,6 +35,7 @@ pub struct AppConfig {
     pub language: String,
     pub theme: String,
     pub auto_check_updates: bool,
+    pub persian_digits: bool,
     #[serde(skip_serializing)]
     pub bearer_token: String,
 }
@@ -59,6 +60,7 @@ impl Default for AppConfig {
             language: "en".to_string(),
             theme: "auto".to_string(),
             auto_check_updates: true,
+            persian_digits: false,
             bearer_token: String::new(),
         }
     }
@@ -189,6 +191,9 @@ impl ConfigManager {
                 cfg.theme = th;
             }
         }
+        if let Some(v) = raw_kv.get("persian_digits") {
+            cfg.persian_digits = parse_bool(v, false);
+        }
         if let Some(v) = raw_kv.get("auto_check_updates") {
             cfg.auto_check_updates = parse_bool(v, true);
         }
@@ -283,6 +288,8 @@ impl ConfigManager {
             .insert("theme".into(), self.config.theme.clone());
         self.raw_kv
             .insert("auto_check_updates".into(), bool_to_ini(self.config.auto_check_updates));
+        self.raw_kv
+            .insert("persian_digits".into(), bool_to_ini(self.config.persian_digits));
 
         if !self.config.bearer_token.is_empty() {
             if save_token_to_keyring(&self.config.bearer_token) {

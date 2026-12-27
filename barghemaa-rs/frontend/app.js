@@ -213,9 +213,19 @@ function applyTheme(theme) {
   }
 }
 
+const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+function fmtNum(val) {
+  const s = String(val ?? "");
+  if (state.lang !== "fa" || !state.bootstrap?.config?.persian_digits) return s;
+  return s.replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
+}
+
 function formatTimeForLang(d, lang) {
   if (!d) return "";
-  return d.toLocaleTimeString(lang === "fa" ? "fa-IR" : "en-US", {
+  const loc = lang === "fa"
+    ? (state.bootstrap?.config?.persian_digits ? "fa-IR" : "fa-IR-u-nu-latn")
+    : "en-US";
+  return d.toLocaleTimeString(loc, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -252,6 +262,7 @@ function applyLanguage(lang) {
   if (false) {
   }
 
+  refreshToday();
   renderBillsDropdown();
   renderActiveViews();
 }
@@ -410,7 +421,7 @@ function setupAutoRefresh() {
 async function refreshToday() {
   try {
     const info = await invoke("get_today_info");
-    el("today-label").textContent = `${info.weekday}, ${info.jalali}`;
+    el("today-label").textContent = `${info.weekday}, ${fmtNum(info.jalali)}`;
     el("today-label").title = `Jalali: ${info.weekday}, ${info.jalali}\nGregorian: ${info.gregorian}`;
   } catch (_) {}
 }
@@ -428,7 +439,8 @@ async function doRefresh() {
     }
     state.bootstrap.config.bills = res.bills;
     state.viewsByBill = res.by_bill;
-    renderBillsDropdown();
+    refreshToday();
+  renderBillsDropdown();
     renderActiveViews();
 
     const nowDate = new Date();
@@ -587,7 +599,9 @@ function renderBlackoutTable(tableId, rows) {
       const rowClass = r.is_today && !isPastInHistory ? "today-row" : "";
       html += `<tr class="${rowClass}" data-idx="${i}">`;
       for (const k of colKeys) {
-        const val = escapeHtml(r[k] || "");
+        const rawVal = r[k] || "";
+        const dispVal = ("outage_date outage_time outage_stop_time reg_date outage_number".includes(k)) ? fmtNum(rawVal) : rawVal;
+        const val = escapeHtml(dispVal);
         html += `<td title="${val}">${val}</td>`;
       }
       html += "</tr>";
@@ -757,7 +771,7 @@ function renderPrediction(history) {
   const top = list[0];
   if (top) {
     const topHour = `${String(top.hour).padStart(2, "0")}:00`;
-    summaryEl.innerHTML = `<strong>${dict.predMostLikely}</strong> ${top.weekday} (${top.nextJalali}) — <strong>${topHour}</strong> (${top.count} ${dict.predOccurrences})`;
+    summaryEl.innerHTML = fmtNum(`<strong>${dict.predMostLikely}</strong> ${top.weekday} (${top.nextJalali}) — <strong>${topHour}</strong> (${top.count} ${dict.predOccurrences})`);
   }
 
   let html = `<thead><tr>${dict.predCols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
@@ -767,7 +781,7 @@ function renderPrediction(history) {
       : "—";
     const confPct = Math.min(96, Math.round((p.weight / maxWeight) * 80 + Math.min(p.count, 5) * 3));
     const winStr = `${String(p.hour).padStart(2, "0")}:00 – ${String((p.hour + 1) % 24).padStart(2, "0")}:00`;
-    html += `<tr><td>${p.weekday}</td><td>${winStr}</td><td>${p.nextJalali}</td><td>${p.count}</td><td>${avgDur}</td><td>${confPct}%</td></tr>`;
+    html += `<tr><td>${p.weekday}</td><td>${fmtNum(winStr)}</td><td>${fmtNum(p.nextJalali)}</td><td>${fmtNum(p.count)}</td><td>${fmtNum(avgDur)}</td><td>${fmtNum(confPct)}%</td></tr>`;
   }
   html += "</tbody>";
   table.innerHTML = html;
@@ -800,9 +814,9 @@ function renderStatistics(history) {
   const topHours = Object.entries(hourCounts).sort((a, b) => b[1] - a[1]);
 
   cards.innerHTML = `
-    <div class="stat-card"><div class="stat-val">${history.length}</div><div class="stat-lbl">${dict.statTotal}</div></div>
-    <div class="stat-card"><div class="stat-val">${(totalMins / 60).toFixed(1)} ${dict.hourUnit}</div><div class="stat-lbl">${dict.statDuration}</div></div>
-    <div class="stat-card"><div class="stat-val">${avgMins} ${dict.minUnit}</div><div class="stat-lbl">${dict.statAvg}</div></div>
+    <div class="stat-card"><div class="stat-val">${fmtNum(history.length)}</div><div class="stat-lbl">${dict.statTotal}</div></div>
+    <div class="stat-card"><div class="stat-val">${fmtNum((totalMins / 60).toFixed(1))} ${dict.hourUnit}</div><div class="stat-lbl">${dict.statDuration}</div></div>
+    <div class="stat-card"><div class="stat-val">${fmtNum(avgMins)} ${dict.minUnit}</div><div class="stat-lbl">${dict.statAvg}</div></div>
     <div class="stat-card"><div class="stat-val">${topDays[0]?.[0] || "—"}</div><div class="stat-lbl">${dict.statMost}</div></div>
   `;
 
@@ -812,7 +826,7 @@ function renderStatistics(history) {
       .slice(0, 5)
       .map(
         ([k, v]) =>
-          `<div class="bar-row"><span class="bar-label">${k}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max) * 100}%"></div></div><span>${v}</span></div>`
+          `<div class="bar-row"><span class="bar-label">${k}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max) * 100}%"></div></div><span>${fmtNum(v)}</span></div>`
       )
       .join("")}</div>`;
   };
@@ -835,14 +849,14 @@ function renderHeatmap(history) {
   }
 
   let html = "<div></div>";
-  for (let h = 0; h < 24; h++) html += `<div class="hm-head">${h}</div>`;
+  for (let h = 0; h < 24; h++) html += `<div class="hm-head">${fmtNum(h)}</div>`;
 
   for (let w = 0; w < 7; w++) {
     html += `<div class="hm-row-label">${WEEKDAYS_FA[w]}</div>`;
     for (let h = 0; h < 24; h++) {
       const val = matrix[w][h];
       const bg = heatColor(val, maxVal);
-      html += `<div class="hm-cell" style="background:${bg}" title="${WEEKDAYS_FA[w]} ${h}:00 — ${val} ${dict.hmUnit}">${val > 0 ? val : ""}</div>`;
+      html += `<div class="hm-cell" style="background:${bg}" title="${WEEKDAYS_FA[w]} ${h}:00 — ${val} ${dict.hmUnit}">${val > 0 ? fmtNum(val) : ""}</div>`;
     }
   }
   grid.innerHTML = html;
@@ -1061,7 +1075,8 @@ function openLoginModal() {
     try {
       state.bootstrap = await invoke("verify_otp", { mobile, code });
       closeModal();
-      renderBillsDropdown();
+      refreshToday();
+  renderBillsDropdown();
       await doRefresh();
       setupAutoRefresh();
     if (state.bootstrap?.config?.auto_check_updates !== false) {
@@ -1129,7 +1144,8 @@ function openLoginModal() {
       mobile: el("login-mobile").value.trim(),
     });
     closeModal();
-    renderBillsDropdown();
+    refreshToday();
+  renderBillsDropdown();
     await doRefresh();
     setupAutoRefresh();
     if (state.bootstrap?.config?.auto_check_updates !== false) {
@@ -1229,6 +1245,7 @@ async function openSettingsModal(activePage = "general") {
                 <option value="light" ${cfg.theme === "light" ? "selected" : ""}>${isFa ? "روشن" : "Light"}</option>
               </select>
             </div>
+            <label class="checkbox-row"><input id="set-fa-digits" type="checkbox" ${cfg.persian_digits ? "checked" : ""} /> ${isFa ? "نمایش اعداد با ارقام فارسی (۰-۹)" : "Use Persian digits (۰-۹) in Persian mode"}</label>
           </div>
           <div class="settings-card">
             <strong>${isFa ? "اجرای خودکار و سینی سیستم" : "Startup & System Tray"}</strong>
@@ -1443,7 +1460,8 @@ async function openSettingsModal(activePage = "general") {
       btn.addEventListener("click", async () => {
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
-        renderBillsDropdown();
+        refreshToday();
+  renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1454,7 +1472,8 @@ async function openSettingsModal(activePage = "general") {
         if (newLbl === null) return;
         renderBillsSettingsList(dict.loading);
         state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
-        renderBillsDropdown();
+        refreshToday();
+  renderBillsDropdown();
         renderBillsSettingsList();
       });
     });
@@ -1466,7 +1485,8 @@ async function openSettingsModal(activePage = "general") {
       [arr[idx], arr[target]] = [arr[target], arr[idx]];
       renderBillsSettingsList(dict.loading);
       state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
-      renderBillsDropdown();
+      refreshToday();
+  renderBillsDropdown();
       renderBillsSettingsList();
     };
     card.querySelectorAll(".btn-up-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), -1)));
@@ -1485,6 +1505,10 @@ async function openSettingsModal(activePage = "general") {
     .catch(() => {});
 
   // Live language preview & save when user switches language in General.
+  el("set-fa-digits").addEventListener("change", (e) => {
+    state.bootstrap.config.persian_digits = e.target.checked;
+    applyLanguage(state.lang);
+  });
   el("set-theme").addEventListener("change", (e) => {
     applyTheme(e.target.value);
   });
@@ -1500,6 +1524,7 @@ async function openSettingsModal(activePage = "general") {
         language: newLang,
         theme: el("set-theme")?.value || cfg.theme || "auto",
         auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
+        persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
       },
     }).catch(() => {});
     openSettingsModal("general");
@@ -1511,7 +1536,8 @@ async function openSettingsModal(activePage = "general") {
     renderBillsSettingsList(isFa ? "در حال دریافت قبض‌ها از ساپا..." : "Loading bills from Saapa...");
     try {
       state.bootstrap.config.bills = await invoke("sync_bills_from_saapa");
-      renderBillsDropdown();
+      refreshToday();
+  renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
@@ -1528,7 +1554,8 @@ async function openSettingsModal(activePage = "general") {
       state.bootstrap.config.bills = await invoke("add_bill", { billId, label });
       el("new-bill-id").value = "";
       el("new-bill-lbl").value = "";
-      renderBillsDropdown();
+      refreshToday();
+  renderBillsDropdown();
       renderBillsSettingsList();
     } catch (err) {
       renderBillsSettingsList();
@@ -1664,6 +1691,7 @@ async function openSettingsModal(activePage = "general") {
         language: newLang,
         theme: el("set-theme")?.value || cfg.theme || "auto",
         auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
+        persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
       },
     });
     const startupEnabled = el("set-win-startup").checked;
