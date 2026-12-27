@@ -265,7 +265,6 @@ function bindEvents() {
   el("bill-select").addEventListener("change", (e) => {
     state.currentBillId = e.target.value;
     renderActiveViews();
-    probeBillDetailsAvailability();
   });
 
   el("btn-refresh").addEventListener("click", () => doRefresh());
@@ -720,28 +719,37 @@ async function probeBillDetailsAvailability() {
   const btn = el("btn-info");
   if (!btn) return;
   const bills = state.bootstrap?.config?.bills || [];
-  let billId = state.currentBillId;
-  if (billId === "__all__" || billId === "__others__") billId = bills[0]?.bill_id || "";
-  if (!billId || !state.bootstrap?.has_credentials) {
+  if (!bills.length || !state.bootstrap?.has_credentials) {
     btn.classList.add("hidden");
     return;
   }
-  if (state.billDetailsCache[billId]) {
+
+  const candidates = (state.currentBillId === "__all__" || state.currentBillId === "__others__")
+    ? bills.map((b) => b.bill_id)
+    : [state.currentBillId];
+
+  if (candidates.some((id) => state.billDetailsCache[id])) {
     btn.classList.remove("hidden");
     return;
   }
+
   btn.classList.add("hidden");
   const seq = ++_probeSeq;
-  try {
-    const data = await invoke("get_power_bill_data", { billId });
-    if (seq !== _probeSeq) return;
-    if (data && typeof data === "object") {
-      state.billDetailsCache[billId] = data;
-      btn.classList.remove("hidden");
+  for (const billId of candidates) {
+    if (!billId || seq !== _probeSeq) return;
+    try {
+      const data = await invoke("get_power_bill_data", { billId });
+      if (seq !== _probeSeq) return;
+      if (data && typeof data === "object" && Object.keys(data).length > 0) {
+        state.billDetailsCache[billId] = data;
+        btn.classList.remove("hidden");
+        return;
+      }
+    } catch (_) {
+      // Try next bill if in All Bills mode.
     }
-  } catch (_) {
-    if (seq === _probeSeq) btn.classList.add("hidden");
   }
+  if (seq === _probeSeq) btn.classList.add("hidden");
 }
 
 function formatBillDetailsRows(data, isFa) {
@@ -795,7 +803,7 @@ async function openBillInfoModal() {
   const bills = state.bootstrap?.config?.bills || [];
   let billId = state.currentBillId;
   const showBillPicker = (billId === "__all__" || billId === "__others__") && bills.length > 1;
-  if (billId === "__all__" || billId === "__others__") billId = bills[0]?.bill_id || "";
+  if (billId === "__all__" || billId === "__others__") billId = (bills.find((b) => state.billDetailsCache[b.bill_id]) || bills[0])?.bill_id || "";
   if (!billId) {
     openModal(dict.billDetails, `<p>${dict.noBill}</p>`);
     return;
