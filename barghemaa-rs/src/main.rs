@@ -683,18 +683,20 @@ fn clear_history(state: State<AppState>) -> Result<(), String> {
 
 const APP_AUMID: &str = "com.barghemaa.app";
 
+const EMBEDDED_ICON: &[u8] = include_bytes!("../icons/icon.ico");
+
 fn ensure_aumid_registered() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let key = format!(r"HKCU\Software\Classes\AppUserModelId\{APP_AUMID}");
-        let _ = std::process::Command::new("reg")
-            .args(["add", &key, "/v", "DisplayName", "/t", "REG_SZ", "/d", "Barghe Maa", "/f"])
-            .status();
-        if let Ok(exe) = std::env::current_exe() {
-            let icon_val = format!("{},0", exe.display());
-            let _ = std::process::Command::new("reg")
-                .args(["add", &key, "/v", "IconUri", "/t", "REG_SZ", "/d", &icon_val, "/f"])
-                .status();
+        let _ = run_reg_hidden(&["add", &key, "/v", "DisplayName", "/t", "REG_SZ", "/d", "Barghe Maa", "/f"]);
+
+        let icon_dir = crate::config::app_data_dir();
+        let _ = std::fs::create_dir_all(&icon_dir);
+        let icon_path = icon_dir.join("icon.ico");
+        if std::fs::write(&icon_path, EMBEDDED_ICON).is_ok() {
+            let icon_str = icon_path.to_string_lossy().to_string();
+            let _ = run_reg_hidden(&["add", &key, "/v", "IconUri", "/t", "REG_SZ", "/d", &icon_str, "/f"]);
         }
     });
 }
