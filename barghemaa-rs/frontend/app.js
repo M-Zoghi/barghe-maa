@@ -559,9 +559,13 @@ function renderBlackoutTable(tableId, rows) {
   const table = el(tableId);
   const dict = t();
   const showBillCol = state.currentBillId === "__all__";
-  const colKeys = showBillCol
+  const hasRegDate = rows.some((r) => String(r.reg_date || "").trim() !== "");
+  const hasRegistrar = rows.some((r) => String(r.registrar || "").trim() !== "");
+  let colKeys = showBillCol
     ? ["outage_date", "weekday", "bill_label", ...BASE_BLACKOUT_COL_KEYS.slice(2)]
-    : BASE_BLACKOUT_COL_KEYS;
+    : [...BASE_BLACKOUT_COL_KEYS];
+  if (!hasRegDate) colKeys = colKeys.filter((k) => k !== "reg_date");
+  if (!hasRegistrar) colKeys = colKeys.filter((k) => k !== "registrar");
 
   const enriched = rows.map((r) => ({ ...r, bill_label: billDisplayName(r.bill_id) }));
   const defaultDir = tableId === "table-history" ? -1 : 1;
