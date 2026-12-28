@@ -351,11 +351,17 @@ async function silentUpdateCheck() {
       btn.onclick = async () => {
         if (info.download_url && info.asset_name) {
           btn.disabled = true;
+          btn.textContent = isFa ? "در حال دانلود..." : "Downloading...";
+          const progWrap = el("banner-prog-wrap");
+          const progFill = el("banner-prog-fill");
+          if (progWrap) progWrap.classList.remove("hidden");
+          if (progFill) progFill.style.width = "0%";
           let unlisten = null;
           if (window.__TAURI__?.event?.listen) {
             unlisten = await window.__TAURI__.event.listen("update-progress", (ev) => {
-              const { percent } = ev.payload || {};
-              btn.textContent = `${percent}%`;
+              const { percent = 0 } = ev.payload || {};
+              btn.textContent = `${fmtNum(percent)}%`;
+              if (progFill) progFill.style.width = `${percent}%`;
             });
           }
           try {
@@ -364,6 +370,7 @@ async function silentUpdateCheck() {
             if (unlisten) unlisten();
             btn.disabled = false;
             btn.textContent = isFa ? "دانلود و نصب" : "Update Now";
+            if (progWrap) progWrap.classList.add("hidden");
             showErrorModal(isFa ? "خطا در بروزرسانی" : "Update Error", String(e));
           }
         } else if (info.html_url) {
@@ -398,13 +405,13 @@ async function init() {
     state.viewsByBill = cached;
     renderActiveViews();
 
+    if (state.bootstrap?.config?.auto_check_updates !== false) {
+      setTimeout(silentUpdateCheck, 3000);
+    }
     if (state.bootstrap.config.refresh_on_startup) {
       await doRefresh();
     }
     setupAutoRefresh();
-    if (state.bootstrap?.config?.auto_check_updates !== false) {
-      setTimeout(silentUpdateCheck, 3000);
-    }
   } catch (err) {
     setStatus(false, `Startup error: ${err}`);
   }
@@ -1122,7 +1129,9 @@ function openCalendarModal() {
           const timeStr = fmtNum(`${item.outage_time || ""}${item.outage_stop_time ? ` – ${item.outage_stop_time}` : ""}`);
           const billStr = billDisplayName(item.bill_id);
           const meta = [billStr, item.reason_outage, item.address].filter(Boolean).join(" • ");
-          return `<div class="cal-item"><div><div><strong>${timeStr}</strong> <span class="settings-hint">(${item._kind === "planned" ? (isFa ? "پیش‌رو" : "Upcoming") : (isFa ? "تاریخچه" : "History")})</span></div><div class="settings-hint">${escapeHtml(meta)}</div></div></div>`;
+          const dotCls = item._kind === "planned" ? "planned" : "history";
+          const kindLbl = item._kind === "planned" ? (isFa ? "پیش‌رو" : "Upcoming") : (isFa ? "تاریخچه" : "History");
+          return `<div class="cal-item"><div><div class="row-gap" style="gap:6px"><span class="cal-dot ${dotCls}"></span><strong>${timeStr}</strong> <span class="settings-hint">(${kindLbl})</span></div><div class="settings-hint">${escapeHtml(meta)}</div></div></div>`;
         }).join("")
       : `<div class="settings-hint">${isFa ? "قطعی برای این تاریخ ثبت نشده است." : "No blackouts recorded on this date."}</div>`;
 
@@ -1133,13 +1142,19 @@ function openCalendarModal() {
     root.innerHTML = `
       <div class="cal-header">
         <div class="row-gap">
-          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">${isFa ? "›" : "‹"}</button>
+          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">‹</button>
           <button id="cal-today" class="btn">${isFa ? "امروز" : "Today"}</button>
-          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">${isFa ? "‹" : "›"}</button>
+          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">›</button>
         </div>
         <div class="cal-title">${monthNames[viewMonth - 1]} ${fmtNum(viewYear)}</div>
       </div>
-      <div class="cal-summary">${summaryText}</div>
+      <div class="cal-summary">
+        <span>${summaryText}</span>
+        <div class="cal-legend">
+          <span class="cal-legend-item"><span class="cal-dot planned"></span><span>${isFa ? "پیش‌رو" : "Upcoming"}</span></span>
+          <span class="cal-legend-item"><span class="cal-dot history"></span><span>${isFa ? "تاریخچه" : "History"}</span></span>
+        </div>
+      </div>
       <div class="cal-grid">${wdaysHtml}${cellsHtml}</div>
       <div class="cal-details">
         <strong>${isFa ? "قطعی‌های" : "Blackouts on"} ${selDisplay}:</strong>
