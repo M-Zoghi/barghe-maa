@@ -277,6 +277,7 @@ impl ConfigManager {
             "logging_enabled".into(),
             bool_to_ini(self.config.logging_enabled),
         );
+        self.raw_kv.retain(|k, _| !k.starts_with("reminders_"));
         for (bid, times) in &self.config.per_bill_reminders {
             let val = if times.is_empty() {
                 "none".to_string()

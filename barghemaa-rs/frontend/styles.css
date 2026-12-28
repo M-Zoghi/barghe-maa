@@ -154,6 +154,7 @@ button, input, select, textarea {
 }
 
 .icon-btn {
+  position: relative;
   width: 32px;
   height: 30px;
   border-radius: 7px;
@@ -221,6 +222,8 @@ button, input, select, textarea {
 }
 
 .today-label {
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
   padding: 5px 12px;
   font-weight: 600;
   font-size: 12.5px;
@@ -230,6 +233,11 @@ button, input, select, textarea {
   border-radius: 999px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.today-label:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* Tab Panels */
@@ -773,10 +781,6 @@ button, input, select, textarea {
   font-weight: 600;
 }
 
-.icon-btn {
-  position: relative;
-}
-
 .icon-btn.has-update::after {
   content: "";
   position: absolute;
@@ -805,4 +809,102 @@ button, input, select, textarea {
   width: 0%;
   background: linear-gradient(90deg, var(--accent), var(--accent-hover));
   transition: width 0.15s ease;
+}
+/* Interactive Jalali Calendar Modal */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.cal-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.cal-wday {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+.cal-day {
+  position: relative;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.12s, background 0.12s;
+}
+.cal-day:hover {
+  border-color: var(--accent);
+}
+.cal-day.is-today {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cal-day.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.cal-dot.planned {
+  background: var(--accent);
+}
+.cal-dot.history {
+  background: var(--danger);
+}
+.cal-details {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+.cal-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
 }

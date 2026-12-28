@@ -375,6 +375,7 @@ async fn remove_bill(bill_id: String, state: State<'_, AppState>) -> Result<Vec<
     }
     let mut cfg_mgr = state.config.lock().map_err(|e| e.to_string())?;
     cfg_mgr.config.bills.retain(|b| b.bill_id != bill_id);
+    cfg_mgr.config.per_bill_reminders.remove(&bill_id);
     cfg_mgr.save()?;
     Ok(cfg_mgr.config.bills.clone())
 }
@@ -817,17 +818,20 @@ fn main() {
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.hide();
                 }
-                let show_balloon = app
+                let (show_balloon, is_fa) = app
                     .state::<AppState>()
                     .config
                     .lock()
-                    .map(|c| c.config.tray_balloon)
-                    .unwrap_or(false);
+                    .map(|c| (c.config.tray_balloon, c.config.language == "fa"))
+                    .unwrap_or((false, false));
                 if show_balloon {
-                    send_notification(
-                        "Barghe Maa".into(),
-                        "Running in the system tray.".into(),
-                    );
+                    let title = if is_fa { "برق ما" } else { "Barghe Maa" };
+                    let body = if is_fa {
+                        "برنامه در سینی سیستم (System Tray) در حال اجراست."
+                    } else {
+                        "Running in the system tray."
+                    };
+                    send_notification(title.into(), body.into());
                 }
             }
 

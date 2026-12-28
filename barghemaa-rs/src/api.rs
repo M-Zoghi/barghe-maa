@@ -194,7 +194,7 @@ pub async fn fetch_blackouts(bill_id: &str, token: &str) -> Result<FetchResult, 
 pub async fn send_otp_code(mobile: &str) -> Result<(), String> {
     let client = build_client().map_err(|e| e.to_string())?;
     let url = format!("{API_ROOT}/otp/sendCode");
-    let body = format!(r#"{{"mobile":"{mobile}"}}"#);
+    let body = serde_json::json!({ "mobile": mobile }).to_string();
     let resp = client
         .post(&url)
         .headers(spa_headers("text/plain", None))
@@ -209,9 +209,13 @@ pub async fn send_otp_code(mobile: &str) -> Result<(), String> {
 pub async fn verify_otp_code(mobile: &str, code: &str) -> Result<String, String> {
     let client = build_client().map_err(|e| e.to_string())?;
     let url = format!("{API_ROOT}/otp/verifyCode");
-    let body = format!(
-        r#"{{"mobile":"{mobile}","code":"{code}","request_source":{REQUEST_SOURCE_WEB},"device_token":""}}"#
-    );
+    let body = serde_json::json!({
+        "mobile": mobile,
+        "code": code,
+        "request_source": REQUEST_SOURCE_WEB,
+        "device_token": ""
+    })
+    .to_string();
     let resp = client
         .post(&url)
         .headers(spa_headers("text/plain", None))
@@ -256,9 +260,11 @@ pub async fn get_power_bill_data(
 ) -> Result<Value, ApiError> {
     let client = build_client()?;
     let url = format!("{API_BASE}/GetPowerBillData");
-    let payload = format!(
-        r#"{{"bill_identifier":"{bill_identifier}","MobileNo":"{mobile_no}"}}"#
-    );
+    let payload = serde_json::json!({
+        "bill_identifier": bill_identifier,
+        "MobileNo": mobile_no
+    })
+    .to_string();
     let resp = client
         .post(&url)
         .headers(spa_headers("text/plain", Some(token)))
@@ -289,10 +295,11 @@ pub async fn add_bill_api(
 ) -> Result<i64, ApiError> {
     let client = build_client()?;
     let url = format!("{API_BASE}/AddBill");
-    let title_json = serde_json::to_string(bill_title).unwrap_or_else(|_| "\"\"".into());
-    let payload = format!(
-        r#"{{"bill_identifier":"{bill_identifier}","bill_title":{title_json}}}"#
-    );
+    let payload = serde_json::json!({
+        "bill_identifier": bill_identifier,
+        "bill_title": bill_title
+    })
+    .to_string();
     let resp = client
         .post(&url)
         .headers(spa_headers("text/plain", Some(token)))

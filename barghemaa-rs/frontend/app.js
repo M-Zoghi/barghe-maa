@@ -348,9 +348,13 @@ function bindEvents() {
   el("btn-refresh").addEventListener("click", () => doRefresh());
   el("btn-info").addEventListener("click", openBillInfoModal);
   el("btn-settings").addEventListener("click", () => openSettingsModal("general"));
+  el("today-label").addEventListener("click", openCalendarModal);
   el("modal-close").addEventListener("click", closeModal);
   el("history-search").addEventListener("input", (e) => {
-    state.historyQuery = e.target.value.trim().toLowerCase();
+    const rawQ = e.target.value.trim().toLowerCase();
+    state.historyQuery = rawQ
+      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
     el("history-search-clear").classList.toggle("hidden", !state.historyQuery);
     const view = state.viewsByBill[state.currentBillId] || { history: [] };
     renderHistoryFiltered(view.history);
@@ -395,15 +399,22 @@ function bindEvents() {
   el("ctx-copy").addEventListener("click", () => {
     if (!state.ctxTarget) return;
     const b = state.ctxTarget;
-    const lines = [
-      "Blackout Details",
-      `Date: ${b.outage_date}${b.weekday ? ` (${b.weekday})` : ""}`,
-      `Start: ${b.outage_time}`,
-    ];
-    if (b.outage_stop_time) lines.push(`Stop: ${b.outage_stop_time}`);
-    if (b.reason_outage) lines.push(`Reason: ${b.reason_outage}`);
-    if (b.address) lines.push(`Address: ${b.address}`);
-    if (b.registrar) lines.push(`Registrar: ${b.registrar}`);
+    const isFa = state.lang === "fa";
+    const lines = isFa
+      ? [
+          "جزئیات قطعی برق",
+          `تاریخ: ${fmtNum(b.outage_date)}${b.weekday ? ` (${b.weekday})` : ""}`,
+          `شروع: ${fmtNum(b.outage_time)}`,
+        ]
+      : [
+          "Blackout Details",
+          `Date: ${b.outage_date}${b.weekday ? ` (${b.weekday})` : ""}`,
+          `Start: ${b.outage_time}`,
+        ];
+    if (b.outage_stop_time) lines.push(`${isFa ? "پایان:" : "Stop:"} ${isFa ? fmtNum(b.outage_stop_time) : b.outage_stop_time}`);
+    if (b.reason_outage) lines.push(`${isFa ? "علت:" : "Reason:"} ${b.reason_outage}`);
+    if (b.address) lines.push(`${isFa ? "آدرس:" : "Address:"} ${b.address}`);
+    if (b.registrar) lines.push(`${isFa ? "ثبت‌کننده:" : "Registrar:"} ${b.registrar}`);
     navigator.clipboard.writeText(lines.join("\n"));
     el("status-text").textContent = t().copied;
   });
@@ -420,7 +431,8 @@ async function refreshToday() {
   try {
     const info = await invoke("get_today_info");
     el("today-label").textContent = `${info.weekday}, ${fmtNum(info.jalali)}`;
-    el("today-label").title = `Jalali: ${info.weekday}, ${info.jalali}\nGregorian: ${info.gregorian}`;
+    const calHint = state.lang === "fa" ? "برای مشاهده تقویم قطعی‌ها کلیک کنید" : "Click to open blackout calendar";
+    el("today-label").title = `${info.weekday}, ${info.jalali} (${info.gregorian})\n${calHint}`;
   } catch (_) {}
 }
 
@@ -627,9 +639,12 @@ function renderBlackoutTable(tableId, rows) {
       e.preventDefault();
       state.ctxTarget = sorted[Number(tr.dataset.idx)];
       const menu = el("context-menu");
-      menu.style.left = `${e.clientX}px`;
-      menu.style.top = `${e.clientY}px`;
       menu.classList.remove("hidden");
+      const rect = menu.getBoundingClientRect();
+      const left = Math.min(e.clientX, Math.max(4, window.innerWidth - rect.width - 4));
+      const top = Math.min(e.clientY, Math.max(4, window.innerHeight - rect.height - 4));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
     });
   });
 }
@@ -637,8 +652,26 @@ function renderBlackoutTable(tableId, rows) {
 function computeNextBlackout() {
   const now = Date.now();
   const view = state.viewsByBill["__all__"] || state.viewsByBill[state.currentBillId];
-  const candidates = [...(view?.planned || []), ...(view?.current || [])]
-    .filter((b) => b.start_epoch_ms && b.start_epoch_ms > now)
+  const allEntries = [...(view?.planned || []), ...(view?.current || [])].filter((b) => b.start_epoch_ms);
+
+  const active = allEntries
+    .filter((b) => {
+      const endMs = b.start_epoch_ms + (b.duration_minutes || 120) * 60000;
+      return b.start_epoch_ms <= now && now < endMs;
+    })
+    .sort((a, b) => a.start_epoch_ms - b.start_epoch_ms)[0];
+
+  if (active) {
+    state.activeBlackoutEndMs = active.start_epoch_ms + (active.duration_minutes || 120) * 60000;
+    state.nextBlackoutEpochMs = active.start_epoch_ms;
+    state.nextBlackoutBillId = active.bill_id || null;
+    updateCountdown();
+    return;
+  }
+
+  state.activeBlackoutEndMs = null;
+  const candidates = allEntries
+    .filter((b) => b.start_epoch_ms > now)
     .sort((a, b) => a.start_epoch_ms - b.start_epoch_ms);
 
   const nextObj = candidates[0] || null;
@@ -653,7 +686,7 @@ function computeNextBlackout() {
 
 function updateCountdown() {
   const dict = t();
-const syncTrayTip = (tip, force = false) => {
+  const syncTrayTip = (tip, force = false) => {
     const full = `Barghe Maa — ${tip}`;
     const nowMs = Date.now();
     if (full !== state.lastTrayTip && (force || nowMs - state.lastTrayTipAt >= 5000)) {
@@ -667,8 +700,13 @@ const syncTrayTip = (tip, force = false) => {
     syncTrayTip(dict.noUpcoming, true);
     return;
   }
-  const diffSec = Math.floor((state.nextBlackoutEpochMs - Date.now()) / 1000);
-if (diffSec <= 0) {
+  const now = Date.now();
+  const diffSec = Math.floor((state.nextBlackoutEpochMs - now) / 1000);
+  if (diffSec <= 0) {
+    if (state.activeBlackoutEndMs && now >= state.activeBlackoutEndMs) {
+      computeNextBlackout();
+      return;
+    }
     el("countdown-label").textContent = dict.inProgress;
     syncTrayTip(dict.inProgress, true);
     return;
@@ -679,8 +717,6 @@ if (diffSec <= 0) {
   const cntText = fmtNum(`${dict.nextIn} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`);
   el("countdown-label").textContent = cntText;
   syncTrayTip(cntText, false);
-
-  
 }
 
 function gregorianToJalaliStr(d) {
@@ -856,6 +892,176 @@ function heatColor(val, max) {
   if (r < 0.5) return "#eab308";
   if (r < 0.75) return "#f97316";
   return "#ef4444";
+}
+
+const JALALI_MONTHS_FA = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const JALALI_MONTHS_EN = ["Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar", "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"];
+
+function gregorianToJalaliParts(d) {
+  const gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate();
+  const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  const gy2 = gm > 2 ? gy + 1 : gy;
+  let days = 355666 + 365 * gy + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100) + Math.floor((gy2 + 399) / 400) + gd + gdm[gm - 1];
+  let jy = -1595 + 33 * Math.floor(days / 12053);
+  days %= 12053;
+  jy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) { jy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+  const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+  const jd = days < 186 ? 1 + (days % 31) : 1 + ((days - 186) % 30);
+  return { jy, jm, jd };
+}
+
+function jalaliToGregorianDate(jy, jm, jd) {
+  let y = jy + 1595;
+  let days = -355668 + 365 * y + Math.floor(y / 33) * 8 + Math.floor(((y % 33) + 3) / 4) + jd + (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+  let gy = 400 * Math.floor(days / 146097);
+  days %= 146097;
+  if (days > 36524) { days -= 1; gy += 100 * Math.floor(days / 36524); days %= 36524; if (days >= 365) days += 1; }
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) { gy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+  let gd = days + 1;
+  const sal = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 1;
+  while (gm <= 12 && gd > sal[gm]) { gd -= sal[gm]; gm++; }
+  return new Date(gy, gm - 1, gd);
+}
+
+function jalaliMonthLength(jy, jm) {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  const g30 = jalaliToGregorianDate(jy, 12, 30);
+  const back = gregorianToJalaliParts(g30);
+  return back.jy === jy && back.jm === 12 && back.jd === 30 ? 30 : 29;
+}
+
+function normalizeJalaliKey(dateStr) {
+  const m = String(dateStr || "").trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!m) return "";
+  return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+}
+
+function openCalendarModal() {
+  const isFa = state.lang === "fa";
+  const todayParts = gregorianToJalaliParts(new Date());
+  const todayKey = normalizeJalaliKey(`${todayParts.jy}-${todayParts.jm}-${todayParts.jd}`);
+  let viewYear = todayParts.jy;
+  let viewMonth = todayParts.jm;
+  let selectedKey = todayKey;
+
+  const view = state.viewsByBill[state.currentBillId] || { current: [], planned: [], history: [] };
+  const byDate = new Map();
+  const seenKeys = new Set();
+
+  const addEntry = (item, kind) => {
+    const dKey = normalizeJalaliKey(item.outage_date);
+    if (!dKey) return;
+    const dedup = `${dKey}|${item.outage_time}|${item.outage_stop_time}|${item.bill_id}`;
+    if (seenKeys.has(dedup)) return;
+    seenKeys.add(dedup);
+    if (!byDate.has(dKey)) byDate.set(dKey, []);
+    byDate.get(dKey).push({ ...item, _kind: kind });
+  };
+
+  for (const x of view.current || []) addEntry(x, "planned");
+  for (const x of view.planned || []) addEntry(x, "planned");
+  for (const x of view.history || []) addEntry(x, "history");
+
+  openModal(isFa ? "تقویم قطعی‌های برق" : "Blackout Calendar", `<div id="cal-modal-root" style="display:flex;flex-direction:column;gap:10px"></div>`);
+
+  const renderCal = () => {
+    const root = el("cal-modal-root");
+    if (!root) return;
+    const monthNames = isFa ? JALALI_MONTHS_FA : JALALI_MONTHS_EN;
+    const daysInMonth = jalaliMonthLength(viewYear, viewMonth);
+    const firstWday = (jalaliToGregorianDate(viewYear, viewMonth, 1).getDay() + 1) % 7;
+
+    let monthCount = 0;
+    let monthMins = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = normalizeJalaliKey(`${viewYear}-${viewMonth}-${d}`);
+      const list = byDate.get(k) || [];
+      monthCount += list.length;
+      for (const item of list) monthMins += item.duration_minutes || 0;
+    }
+
+    const wdaysHtml = WEEKDAYS_FA.map((w) => `<div class="cal-wday">${w}</div>`).join("");
+    let cellsHtml = "";
+    for (let i = 0; i < firstWday; i++) cellsHtml += `<div></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = normalizeJalaliKey(`${viewYear}-${viewMonth}-${d}`);
+      const list = byDate.get(k) || [];
+      const hasPlanned = list.some((x) => x._kind === "planned");
+      const hasHist = list.some((x) => x._kind === "history");
+      const cls = [
+        "cal-day",
+        k === todayKey ? "is-today" : "",
+        k === selectedKey ? "is-selected" : "",
+      ].filter(Boolean).join(" ");
+      const dots = (hasPlanned || hasHist)
+        ? `<div class="cal-dots">${hasPlanned ? '<span class="cal-dot planned"></span>' : ""}${hasHist ? '<span class="cal-dot history"></span>' : ""}</div>`
+        : "";
+      cellsHtml += `<button class="${cls}" data-k="${k}"><span>${fmtNum(d)}</span>${dots}</button>`;
+    }
+
+    const dayEntries = (byDate.get(selectedKey) || []).sort((a, b) => String(a.outage_time || "").localeCompare(String(b.outage_time || "")));
+    const selDisplay = fmtNum(selectedKey.replace(/-/g, "/"));
+    const dayHtml = dayEntries.length
+      ? dayEntries.map((item) => {
+          const timeStr = fmtNum(`${item.outage_time || ""}${item.outage_stop_time ? ` – ${item.outage_stop_time}` : ""}`);
+          const billStr = billDisplayName(item.bill_id);
+          const meta = [billStr, item.reason_outage, item.address].filter(Boolean).join(" • ");
+          return `<div class="cal-item"><div><div><strong>${timeStr}</strong> <span class="settings-hint">(${item._kind === "planned" ? (isFa ? "پیش‌رو" : "Upcoming") : (isFa ? "تاریخچه" : "History")})</span></div><div class="settings-hint">${escapeHtml(meta)}</div></div></div>`;
+        }).join("")
+      : `<div class="settings-hint">${isFa ? "قطعی برای این تاریخ ثبت نشده است." : "No blackouts recorded on this date."}</div>`;
+
+    const summaryText = isFa
+      ? `این ماه: ${fmtNum(monthCount)} قطعی • ${fmtNum((monthMins / 60).toFixed(1))} ساعت`
+      : `This month: ${monthCount} outages • ${(monthMins / 60).toFixed(1)}h total`;
+
+    root.innerHTML = `
+      <div class="cal-header">
+        <div class="row-gap">
+          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">${isFa ? "›" : "‹"}</button>
+          <button id="cal-today" class="btn">${isFa ? "امروز" : "Today"}</button>
+          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">${isFa ? "‹" : "›"}</button>
+        </div>
+        <div class="cal-title">${monthNames[viewMonth - 1]} ${fmtNum(viewYear)}</div>
+      </div>
+      <div class="cal-summary">${summaryText}</div>
+      <div class="cal-grid">${wdaysHtml}${cellsHtml}</div>
+      <div class="cal-details">
+        <strong>${isFa ? "قطعی‌های" : "Blackouts on"} ${selDisplay}:</strong>
+        ${dayHtml}
+      </div>
+    `;
+
+    el("cal-prev").addEventListener("click", () => {
+      viewMonth -= 1;
+      if (viewMonth < 1) { viewMonth = 12; viewYear -= 1; }
+      renderCal();
+    });
+    el("cal-next").addEventListener("click", () => {
+      viewMonth += 1;
+      if (viewMonth > 12) { viewMonth = 1; viewYear += 1; }
+      renderCal();
+    });
+    el("cal-today").addEventListener("click", () => {
+      viewYear = todayParts.jy;
+      viewMonth = todayParts.jm;
+      selectedKey = todayKey;
+      renderCal();
+    });
+    root.querySelectorAll(".cal-day").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedKey = btn.dataset.k;
+        renderCal();
+      });
+    });
+  };
+
+  renderCal();
 }
 
 function openModal(title, html) {
@@ -1125,18 +1331,22 @@ function openLoginModal() {
     const billId = el("manual-bill").value.trim();
     const token = el("manual-token").value.trim();
     if (!billId || !token) return;
-    state.bootstrap = await invoke("save_manual_credentials", {
-      token,
-      bills: [{ bill_id: billId, label: "", city: "", address: "", saapa_id: null }],
-      mobile: el("login-mobile").value.trim(),
-    });
-    closeModal();
-    refreshToday();
-  renderBillsDropdown();
-    await doRefresh();
-    setupAutoRefresh();
-    if (state.bootstrap?.config?.auto_check_updates !== false) {
-      setTimeout(silentUpdateCheck, 3000);
+    try {
+      state.bootstrap = await invoke("save_manual_credentials", {
+        token,
+        bills: [{ bill_id: billId, label: "", city: "", address: "", saapa_id: null }],
+        mobile: el("login-mobile").value.trim(),
+      });
+      closeModal();
+      refreshToday();
+      renderBillsDropdown();
+      await doRefresh();
+      setupAutoRefresh();
+      if (state.bootstrap?.config?.auto_check_updates !== false) {
+        setTimeout(silentUpdateCheck, 3000);
+      }
+    } catch (err) {
+      el("login-msg").textContent = `${state.lang === "fa" ? "خطا:" : "Error:"} ${err}`;
     }
   });
 }
@@ -1147,9 +1357,15 @@ async function openSettingsModal(activePage = "general") {
   const isFa = state.lang === "fa";
   const winStartup = Boolean(state.winStartup);
   const jwtExp = state.bootstrap?.jwt_info?.exp_epoch_secs;
-  const jwtText = jwtExp
-    ? new Date(jwtExp * 1000).toLocaleString()
-    : isFa ? "نامشخص / توکن دستی" : "Unknown / Manual token";
+  const jwtExpired = Boolean(state.bootstrap?.jwt_info?.expired);
+  let jwtText = isFa ? "نامشخص / توکن دستی" : "Unknown / Manual token";
+  if (jwtExp) {
+    const expDate = new Date(jwtExp * 1000);
+    const jDate = fmtNum(gregorianToJalaliStr(expDate));
+    const jTime = formatTimeForLang(expDate, state.lang);
+    const expTag = jwtExpired ? (isFa ? " (منقضی شده)" : " (Expired)") : "";
+    jwtText = `${jDate} — ${jTime}${expTag}`;
+  }
 
   const billsHtml = (cfg.bills || [])
     .map(
@@ -1239,7 +1455,7 @@ async function openSettingsModal(activePage = "general") {
             <label class="checkbox-row"><input id="set-win-startup" type="checkbox" ${winStartup ? "checked" : ""} /> ${isFa ? "اجرای خودکار هنگام بالا آمدن ویندوز" : "Launch on Windows startup"}</label>
             <label class="checkbox-row"><input id="set-minimized" type="checkbox" ${cfg.start_minimized ? "checked" : ""} /> ${dict.startMin}</label>
             <label class="checkbox-row"><input id="set-balloon" type="checkbox" ${cfg.tray_balloon ? "checked" : ""} /> ${isFa ? "نمایش اعلان هنگام اجرای مینیمایز در سینی سیستم" : "Show startup notification when minimized to tray"}</label>
-            <label class="checkbox-row"><input id="set-close-tray" type="checkbox"  /> </label>
+            <label class="checkbox-row"><input id="set-close-tray" type="checkbox" ${cfg.close_to_tray !== false ? "checked" : ""} /> ${isFa ? "بستن پنجره به جای خروج، برنامه را در سینی سیستم نگه دارد" : "Minimize to system tray when closing window"}</label>
           </div>
         </div>
 
@@ -1308,7 +1524,7 @@ async function openSettingsModal(activePage = "general") {
             </div>
             <div class="row-gap">
               <button id="btn-export-hist" class="btn">${dict.exportHistory}</button>
-              <button id="btn-export-csv" class="btn"></button>
+              <button id="btn-export-csv" class="btn">${isFa ? "خروجی CSV" : "Export CSV"}</button>
               <label class="btn" style="cursor:pointer">${isFa ? "ورود تاریخچه (JSON)" : "Import JSON"}<input id="inp-import-hist" type="file" accept=".json" hidden /></label>
               <button id="btn-clear-hist" class="btn btn-danger">${isFa ? "پاک کردن کل تاریخچه" : "Clear All History"}</button>
             </div>
@@ -1380,7 +1596,7 @@ async function openSettingsModal(activePage = "general") {
           <div class="settings-card">
             <div><strong>BargheMaa v${escapeHtml(state.bootstrap.version)}</strong></div>
             <div class="settings-hint">${isFa ? "منبع داده: سرویس ساپا (Saapa API)" : "Data source: Saapa API"}</div>
-            <label class="checkbox-row"><input id="set-auto-update" type="checkbox"  /> </label>
+            <label class="checkbox-row"><input id="set-auto-update" type="checkbox" ${cfg.auto_check_updates !== false ? "checked" : ""} /> ${isFa ? "بررسی خودکار بروزرسانی هنگام اجرا" : "Check for updates automatically on startup"}</label>
             <div class="row-gap">
               <button id="btn-check-update" class="btn btn-primary">${dict.checkUpdates}</button>
             </div>
@@ -1405,6 +1621,9 @@ async function openSettingsModal(activePage = "general") {
     viewer.value = text || (isFa ? "گزارشی ثبت نشده است." : "No logs yet.");
     logsLoaded = true;
   };
+  if (activePage === "logs") {
+    loadLogs();
+  }
 
   document.querySelectorAll(".settings-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1448,10 +1667,15 @@ async function openSettingsModal(activePage = "general") {
     card.querySelectorAll(".btn-rm-bill").forEach((btn) => {
       btn.addEventListener("click", async () => {
         renderBillsSettingsList(dict.loading);
-        state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
-        refreshToday();
-  renderBillsDropdown();
-        renderBillsSettingsList();
+        try {
+          state.bootstrap.config.bills = await invoke("remove_bill", { billId: btn.dataset.id });
+          refreshToday();
+          renderBillsDropdown();
+        } catch (err) {
+          showErrorModal(isFa ? "خطا در حذف قبض" : "Remove Bill Failed", String(err));
+        } finally {
+          renderBillsSettingsList();
+        }
       });
     });
 
@@ -1460,10 +1684,15 @@ async function openSettingsModal(activePage = "general") {
         const newLbl = prompt(isFa ? "نام جدید قبض:" : "New bill label:", btn.dataset.lbl || "");
         if (newLbl === null) return;
         renderBillsSettingsList(dict.loading);
-        state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
-        refreshToday();
-  renderBillsDropdown();
-        renderBillsSettingsList();
+        try {
+          state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
+          refreshToday();
+          renderBillsDropdown();
+        } catch (err) {
+          showErrorModal(isFa ? "خطا در ویرایش قبض" : "Edit Bill Failed", String(err));
+        } finally {
+          renderBillsSettingsList();
+        }
       });
     });
 
@@ -1473,10 +1702,15 @@ async function openSettingsModal(activePage = "general") {
       if (target < 0 || target >= arr.length) return;
       [arr[idx], arr[target]] = [arr[target], arr[idx]];
       renderBillsSettingsList(dict.loading);
-      state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
-      refreshToday();
-  renderBillsDropdown();
-      renderBillsSettingsList();
+      try {
+        state.bootstrap.config.bills = await invoke("reorder_bills", { billIds: arr.map((b) => b.bill_id) });
+        refreshToday();
+        renderBillsDropdown();
+      } catch (err) {
+        showErrorModal(isFa ? "خطا در مرتب‌سازی قبض‌ها" : "Reorder Failed", String(err));
+      } finally {
+        renderBillsSettingsList();
+      }
     };
     card.querySelectorAll(".btn-up-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), -1)));
     card.querySelectorAll(".btn-dn-bill").forEach((b) => b.addEventListener("click", () => moveBill(Number(b.dataset.idx), 1)));
@@ -1586,9 +1820,14 @@ async function openSettingsModal(activePage = "general") {
   el("btn-clr-bill-hist")?.addEventListener("click", async () => {
     const bid = el("hist-bill-sel").value;
     if (!bid) return;
-    await invoke("clear_bill_history", { billId: bid });
-    state.viewsByBill = await invoke("get_cached_views");
-    renderActiveViews();
+    if (!confirm(isFa ? "آیا از پاک کردن تاریخچه این قبض مطمئن هستید؟" : "Clear history for this bill?")) return;
+    try {
+      await invoke("clear_bill_history", { billId: bid });
+      state.viewsByBill = await invoke("get_cached_views");
+      renderActiveViews();
+    } catch (err) {
+      showErrorModal(isFa ? "خطا" : "Error", String(err));
+    }
   });
 
   el("btn-refresh-logs").addEventListener("click", loadLogs);
@@ -1642,25 +1881,33 @@ async function openSettingsModal(activePage = "general") {
   });
 
   el("btn-clear-hist").addEventListener("click", async () => {
-    await invoke("clear_history");
-    state.viewsByBill = await invoke("get_cached_views");
-    renderActiveViews();
-    alert(isFa ? "تاریخچه پاک شد." : "History cleared.");
+    if (!confirm(isFa ? "آیا از پاک کردن کل تاریخچه مطمئن هستید؟" : "Are you sure you want to clear all history?")) return;
+    try {
+      await invoke("clear_history");
+      state.viewsByBill = await invoke("get_cached_views");
+      renderActiveViews();
+    } catch (err) {
+      showErrorModal(isFa ? "خطا" : "Error", String(err));
+    }
   });
 
   el("btn-export-ics").addEventListener("click", async () => {
-    const ics = await invoke("export_ics", {
-      scope: el("cal-scope").value,
-      billId: el("cal-bill").value,
-      reminderMins: parseInt(el("cal-rem").value, 10) || 15,
-    });
-    const blob = new Blob([ics], { type: "text/calendar" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "barghemaa_blackouts.ics";
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const ics = await invoke("export_ics", {
+        scope: el("cal-scope").value,
+        billId: el("cal-bill").value,
+        reminderMins: parseInt(el("cal-rem").value, 10) || 15,
+      });
+      const blob = new Blob([ics], { type: "text/calendar" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "barghemaa_blackouts.ics";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showErrorModal(isFa ? "خطا در خروجی تقویم" : "Calendar Export Failed", String(err));
+    }
   });
 
   el("btn-relogin").addEventListener("click", () => {
@@ -1682,27 +1929,32 @@ async function openSettingsModal(activePage = "general") {
 
     const newLang = el("set-lang").value;
 
-    state.bootstrap.config = await invoke("save_settings", {
-      settings: {
-        auto_check_interval: Math.max(1, parseInt(el("set-interval").value, 10) || 60),
-        refresh_on_startup: el("set-startup").checked,
-        refresh_on_focus: el("set-focus").checked,
-        refresh_on_reconnect: el("set-reconnect").checked,
-        notification_reminders: cfg.notification_reminders || [30],
-        notifications_muted: el("set-muted").checked,
-        start_minimized: el("set-minimized").checked,
-        tray_balloon: el("set-balloon").checked,
-        prediction_history_limit: Math.max(0, parseInt(el("set-pred-limit").value, 10) || 0),
-        logging_enabled: el("set-logging").checked,
-        per_bill_reminders: perBillDraft,
-        github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
-        language: newLang,
-        theme: el("set-theme")?.value || cfg.theme || "auto",
-        auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
-        persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
-        close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),
-      },
-    });
+    try {
+      state.bootstrap.config = await invoke("save_settings", {
+        settings: {
+          auto_check_interval: Math.max(1, parseInt(el("set-interval").value, 10) || 60),
+          refresh_on_startup: el("set-startup").checked,
+          refresh_on_focus: el("set-focus").checked,
+          refresh_on_reconnect: el("set-reconnect").checked,
+          notification_reminders: cfg.notification_reminders || [30],
+          notifications_muted: el("set-muted").checked,
+          start_minimized: el("set-minimized").checked,
+          tray_balloon: el("set-balloon").checked,
+          prediction_history_limit: Math.max(0, parseInt(el("set-pred-limit").value, 10) || 0),
+          logging_enabled: el("set-logging").checked,
+          per_bill_reminders: perBillDraft,
+          github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
+          language: newLang,
+          theme: el("set-theme")?.value || cfg.theme || "auto",
+          auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
+          persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
+          close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),
+        },
+      });
+    } catch (err) {
+      showErrorModal(isFa ? "خطا در ذخیره تنظیمات" : "Save Settings Failed", String(err));
+      return;
+    }
     const startupEnabled = el("set-win-startup").checked;
     state.winStartup = startupEnabled;
     await invoke("set_windows_startup", { enabled: startupEnabled }).catch((err) => {
