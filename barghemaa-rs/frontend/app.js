@@ -1142,9 +1142,9 @@ function openCalendarModal() {
     root.innerHTML = `
       <div class="cal-header">
         <div class="row-gap">
-          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">${isFa ? "›" : "‹"}</button>
+          <button id="cal-prev" class="icon-btn" dir="ltr" title="${isFa ? "ماه قبل" : "Previous month"}">${isFa ? "›" : "‹"}</button>
           <button id="cal-today" class="btn">${isFa ? "امروز" : "Today"}</button>
-          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">${isFa ? "‹" : "›"}</button>
+          <button id="cal-next" class="icon-btn" dir="ltr" title="${isFa ? "ماه بعد" : "Next month"}">${isFa ? "‹" : "›"}</button>
         </div>
         <div class="cal-title">${monthNames[viewMonth - 1]} ${fmtNum(viewYear)}</div>
       </div>
@@ -1566,6 +1566,28 @@ async function openSettingsModal(activePage = "general") {
     .map((b) => `<option value="${escapeHtml(b.bill_id)}">${escapeHtml(b.label || b.bill_id)}</option>`)
     .join("");
 
+  const memeQuotes = [
+    {
+      faTitle: "برقِ ما!",
+      enTitle: "OUR Power!",
+      fa: "تنها کشوری هستیم که برای دیدنِ جدولِ قطعی برق، باید با اینترنتِ گوشی دنبالش بگردیم چون مودم با برق کار می‌کنه!",
+      en: "Checking the blackout schedule on mobile data because the router needs the electricity they just cut off.",
+    },
+    {
+      faTitle: "برقِ ما!",
+      enTitle: "OUR Power!",
+      fa: "روی دریای نفت و گاز نشسته‌ایم، ولی کل برنامه‌ریزی زندگی‌مون بر اساس جدولِ خاموشیِ دو ساعته تنظیم می‌شه.",
+      en: "Sitting on an ocean of oil and gas, yet planning our entire day around a 2-hour blackout schedule.",
+    },
+    {
+      faTitle: "برقِ ما!",
+      enTitle: "OUR Power!",
+      fa: "قرار بود برق مجانی بشه؛ منظورشون این بود که کلاً قطعش می‌کنن تا کنتور نچرخه!",
+      en: "They promised free electricity — turns out they just meant turning it off so the meter stops spinning.",
+    },
+  ];
+  const memePick = memeQuotes[Math.floor(Math.random() * memeQuotes.length)];
+
   const navItems = isFa
     ? [
         ["general", svgIcon("settings"), "عمومی"],
@@ -1795,8 +1817,8 @@ async function openSettingsModal(activePage = "general") {
           <div class="settings-card" style="flex-direction:row;align-items:center;gap:14px">
             <img src="barghemaa-meme.png" alt="BargheMaa" style="width:78px;height:auto;flex-shrink:0;border-radius:8px" />
             <div style="display:flex;flex-direction:column;gap:4px">
-              <strong>${isFa ? "برق من؟ نه، برق ما!" : "My Power? No, OUR Power!"}</strong>
-              <span class="settings-hint">${isFa ? "چون وقتی برق می‌ره، دیگه برق من نیست — برقِ ماست." : "Because when the power goes out, it's OUR blackout."}</span>
+              <strong>${isFa ? memePick.faTitle : memePick.enTitle}</strong>
+              <span class="settings-hint">${isFa ? memePick.fa : memePick.en}</span>
             </div>
           </div>
         </div>
