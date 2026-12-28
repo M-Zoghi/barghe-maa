@@ -78,6 +78,7 @@ struct SettingsUpdate {
     theme: String,
     auto_check_updates: bool,
     persian_digits: bool,
+    close_to_tray: bool,
 }
 
 #[tauri::command]
@@ -401,6 +402,7 @@ fn save_settings(settings: SettingsUpdate, state: State<AppState>) -> Result<App
     cfg_mgr.config.theme = match settings.theme.as_str() { "dark" => "dark".into(), "light" => "light".into(), _ => "auto".into() };
     cfg_mgr.config.auto_check_updates = settings.auto_check_updates;
     cfg_mgr.config.persian_digits = settings.persian_digits;
+    cfg_mgr.config.close_to_tray = settings.close_to_tray;
     cfg_mgr.save()?;
     Ok(cfg_mgr.config.clone())
 }
@@ -829,12 +831,90 @@ fn main() {
                 }
             }
 
+            // Background thread for pre-blackout notifications (works even when hidden in tray).
+            let app_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                use std::collections::HashSet;
+                use chrono::TimeZone;
+                let mut fired: HashSet<String> = HashSet::new();
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    let state = app_handle.state::<AppState>();
+                    let (muted, global_rems, per_bill, is_fa) = {
+                        let Ok(cfg_mgr) = state.config.lock() else { continue };
+                        (
+                            cfg_mgr.config.notifications_muted,
+                            cfg_mgr.config.notification_reminders.clone(),
+                            cfg_mgr.config.per_bill_reminders.clone(),
+                            cfg_mgr.config.language == "fa",
+                        )
+                    };
+                    if muted {
+                        continue;
+                    }
+                    let entries: Vec<crate::models::Blackout> = {
+                        let Ok(cache) = state.cache.lock() else { continue };
+                        cache
+                            .values()
+                            .flat_map(|r| r.planned.iter().chain(r.current.iter()).cloned())
+                            .collect()
+                    };
+                    let now_ts = chrono::Local::now().timestamp();
+                    for b in entries {
+                        let Some(naive) = jalali::parse_jalali_datetime(&b.outage_date, &b.outage_time) else {
+                            continue;
+                        };
+                        let Some(dt) = chrono::Local.from_local_datetime(&naive).single() else {
+                            continue;
+                        };
+                        let rem_secs = dt.timestamp() - now_ts;
+                        if rem_secs < -60 {
+                            continue;
+                        }
+                        let rems = per_bill.get(&b.bill_id).unwrap_or(&global_rems);
+                        for &mins in rems {
+                            let window_secs = (mins as i64) * 60;
+                            if rem_secs > 0 && rem_secs <= window_secs {
+                                let key = format!("{}|{}", b.key(), mins);
+                                if fired.insert(key) {
+                                    let approx_mins = ((rem_secs + 30) / 60).max(1);
+                                    let title = if is_fa { "هشدار برق ما" } else { "Barghe Maa Alert" };
+                                    let body = if is_fa {
+                                        format!("قطعی برق تا {approx_mins} دقیقه دیگر!")
+                                    } else {
+                                        format!("Blackout in {approx_mins} minutes!")
+                                    };
+                                    send_notification(title.into(), body);
+                                }
+                            }
+                        }
+                        if rem_secs <= 0 && rem_secs >= -60 {
+                            let key = format!("{}|now", b.key());
+                            if fired.insert(key) {
+                                let title = if is_fa { "هشدار برق ما" } else { "Barghe Maa Alert" };
+                                let body = if is_fa { "قطعی برق هم‌اکنون شروع شد!" } else { "Blackout is starting now!" };
+                                send_notification(title.into(), body);
+                            }
+                        }
+                    }
+                }
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                let hide_to_tray = window
+                    .app_handle()
+                    .state::<AppState>()
+                    .config
+                    .lock()
+                    .map(|c| c.config.close_to_tray)
+                    .unwrap_or(true);
+                if hide_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![

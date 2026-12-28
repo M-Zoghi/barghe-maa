@@ -36,6 +36,7 @@ pub struct AppConfig {
     pub theme: String,
     pub auto_check_updates: bool,
     pub persian_digits: bool,
+    pub close_to_tray: bool,
     #[serde(skip_serializing)]
     pub bearer_token: String,
 }
@@ -61,6 +62,7 @@ impl Default for AppConfig {
             theme: "auto".to_string(),
             auto_check_updates: true,
             persian_digits: false,
+            close_to_tray: true,
             bearer_token: String::new(),
         }
     }
@@ -191,6 +193,9 @@ impl ConfigManager {
                 cfg.theme = th;
             }
         }
+        if let Some(v) = raw_kv.get("close_to_tray") {
+            cfg.close_to_tray = parse_bool(v, true);
+        }
         if let Some(v) = raw_kv.get("persian_digits") {
             cfg.persian_digits = parse_bool(v, false);
         }
@@ -290,6 +295,8 @@ impl ConfigManager {
             .insert("auto_check_updates".into(), bool_to_ini(self.config.auto_check_updates));
         self.raw_kv
             .insert("persian_digits".into(), bool_to_ini(self.config.persian_digits));
+        self.raw_kv
+            .insert("close_to_tray".into(), bool_to_ini(self.config.close_to_tray));
 
         if !self.config.bearer_token.is_empty() {
             if save_token_to_keyring(&self.config.bearer_token) {

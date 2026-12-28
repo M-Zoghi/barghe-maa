@@ -680,22 +680,7 @@ if (diffSec <= 0) {
   el("countdown-label").textContent = cntText;
   syncTrayTip(cntText, false);
 
-  const cfg = state.bootstrap?.config;
-  if (cfg && !cfg.notifications_muted) {
-    const perBill = cfg.per_bill_reminders || {};
-    const billRems = state.nextBlackoutBillId && Object.prototype.hasOwnProperty.call(perBill, state.nextBlackoutBillId)
-      ? perBill[state.nextBlackoutBillId]
-      : (cfg.notification_reminders || [30]);
-    for (const mins of billRems) {
-      if (diffSec <= mins * 60 && !state.firedReminders.has(mins)) {
-        state.firedReminders.add(mins);
-        invoke("send_notification", {
-          title: dict.notifTitle,
-          body: dict.notifBody(Math.max(1, Math.round(diffSec / 60))),
-        });
-      }
-    }
-  }
+  
 }
 
 function gregorianToJalaliStr(d) {
@@ -1253,7 +1238,8 @@ async function openSettingsModal(activePage = "general") {
             <strong>${isFa ? "اجرای خودکار و سینی سیستم" : "Startup & System Tray"}</strong>
             <label class="checkbox-row"><input id="set-win-startup" type="checkbox" ${winStartup ? "checked" : ""} /> ${isFa ? "اجرای خودکار هنگام بالا آمدن ویندوز" : "Launch on Windows startup"}</label>
             <label class="checkbox-row"><input id="set-minimized" type="checkbox" ${cfg.start_minimized ? "checked" : ""} /> ${dict.startMin}</label>
-            <label class="checkbox-row"><input id="set-balloon" type="checkbox" ${cfg.tray_balloon ? "checked" : ""} /> ${isFa ? "نمایش اعلان سینی سیستم هنگام شروع" : "Show tray balloon on startup"}</label>
+            <label class="checkbox-row"><input id="set-balloon" type="checkbox" ${cfg.tray_balloon ? "checked" : ""} /> ${isFa ? "نمایش اعلان هنگام اجرای مینیمایز در سینی سیستم" : "Show startup notification when minimized to tray"}</label>
+            <label class="checkbox-row"><input id="set-close-tray" type="checkbox"  /> </label>
           </div>
         </div>
 
@@ -1322,6 +1308,7 @@ async function openSettingsModal(activePage = "general") {
             </div>
             <div class="row-gap">
               <button id="btn-export-hist" class="btn">${dict.exportHistory}</button>
+              <button id="btn-export-csv" class="btn"></button>
               <label class="btn" style="cursor:pointer">${isFa ? "ورود تاریخچه (JSON)" : "Import JSON"}<input id="inp-import-hist" type="file" accept=".json" hidden /></label>
               <button id="btn-clear-hist" class="btn btn-danger">${isFa ? "پاک کردن کل تاریخچه" : "Clear All History"}</button>
             </div>
@@ -1527,6 +1514,7 @@ async function openSettingsModal(activePage = "general") {
         theme: el("set-theme")?.value || cfg.theme || "auto",
         auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
         persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
+        close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),
       },
     }).catch(() => {});
     openSettingsModal("general");
@@ -1622,6 +1610,24 @@ async function openSettingsModal(activePage = "general") {
     URL.revokeObjectURL(url);
   });
 
+  el("btn-export-csv").addEventListener("click", () => {
+    const view = state.viewsByBill["__all__"] || state.viewsByBill[state.currentBillId] || { history: [] };
+    const rows = view.history || [];
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Outage Date", "Weekday", "Bill ID", "Start Time", "Stop Time", "Reason", "Register Date", "Registrar", "Outage No.", "Address"];
+    const lines = [header.map(esc).join(",")];
+    for (const r of rows) {
+      lines.push([r.outage_date, r.weekday, r.bill_id, r.outage_time, r.outage_stop_time, r.reason_outage, r.reg_date, r.registrar, r.outage_number, r.address].map(esc).join(","));
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "BargheMaaHistory.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
   el("inp-import-hist").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1694,6 +1700,7 @@ async function openSettingsModal(activePage = "general") {
         theme: el("set-theme")?.value || cfg.theme || "auto",
         auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
         persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
+        close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),
       },
     });
     const startupEnabled = el("set-win-startup").checked;
