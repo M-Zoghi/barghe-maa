@@ -1142,9 +1142,9 @@ function openCalendarModal() {
     root.innerHTML = `
       <div class="cal-header">
         <div class="row-gap">
-          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">‹</button>
+          <button id="cal-prev" class="icon-btn" title="${isFa ? "ماه قبل" : "Previous month"}">${isFa ? "›" : "‹"}</button>
           <button id="cal-today" class="btn">${isFa ? "امروز" : "Today"}</button>
-          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">›</button>
+          <button id="cal-next" class="icon-btn" title="${isFa ? "ماه بعد" : "Next month"}">${isFa ? "‹" : "›"}</button>
         </div>
         <div class="cal-title">${monthNames[viewMonth - 1]} ${fmtNum(viewYear)}</div>
       </div>
