@@ -181,6 +181,45 @@ button, input, select, textarea {
   transform: none;
 }
 
+.icon-svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.toolbar-actions .icon-svg {
+  width: 17px;
+  height: 17px;
+}
+
+html[data-icons="mono"] .icon-svg [data-ic-stroke] {
+  stroke: currentColor !important;
+}
+
+html[data-icons="mono"] .icon-svg [data-ic-fill] {
+  fill: currentColor !important;
+  fill-opacity: 0.14 !important;
+}
+
+html[data-icons="mono"] .icon-svg [data-ic-dot] {
+  fill: currentColor !important;
+}
+
+.settings-nav-btn.active .icon-svg [data-ic-stroke] {
+  stroke: #111 !important;
+}
+
+.settings-nav-btn.active .icon-svg [data-ic-fill] {
+  fill: #111 !important;
+  fill-opacity: 0.18 !important;
+}
+
+.settings-nav-btn.active .icon-svg [data-ic-dot] {
+  fill: #111 !important;
+}
+
 /* Tab Bar */
 .tab-bar {
   display: flex;

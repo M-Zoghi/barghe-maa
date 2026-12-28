@@ -213,6 +213,37 @@ function applyTheme(theme) {
   }
 }
 
+function applyIconStyle(style) {
+  document.documentElement.dataset.icons = style === "mono" ? "mono" : "colored";
+}
+
+const SVG_ICONS = {
+  info: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle data-ic-fill data-ic-stroke cx="12" cy="12" r="9.5" fill="#38bdf8" fill-opacity="0.16" stroke="#38bdf8"/><path data-ic-stroke d="M12 16v-4.5" stroke="#38bdf8"/><circle data-ic-dot cx="12" cy="8" r="1" fill="#38bdf8"/></svg>`,
+  refresh: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path data-ic-stroke d="M21 12a9 9 0 0 0-15.5-6.3L3 8" stroke="#10b981"/><path data-ic-stroke d="M3 3v5h5" stroke="#10b981"/><path data-ic-stroke d="M3 12a9 9 0 0 0 15.5 6.3L21 16" stroke="#10b981"/><path data-ic-stroke d="M21 21v-5h-5" stroke="#10b981"/></svg>`,
+  settings: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path data-ic-fill data-ic-stroke d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b"/><path data-ic-stroke d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="#f59e0b"/></svg>`,
+  bills: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path data-ic-fill data-ic-stroke d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v16l-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5v-16A1.5 1.5 0 0 1 6 3Z" fill="#818cf8" fill-opacity="0.16" stroke="#818cf8"/><path data-ic-stroke d="M9 8.5h6M9 12.5h6M9 16h3.5" stroke="#818cf8"/></svg>`,
+  notif: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path data-ic-fill data-ic-stroke d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5Z" fill="#fbbf24" fill-opacity="0.18" stroke="#fbbf24"/><path data-ic-stroke d="M10 19a2 2 0 0 0 4 0" stroke="#fbbf24"/></svg>`,
+  history: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle data-ic-fill data-ic-stroke cx="12" cy="12" r="9" fill="#06b6d4" fill-opacity="0.15" stroke="#06b6d4"/><path data-ic-stroke d="M12 7.5V12l3 2" stroke="#06b6d4"/></svg>`,
+  calendar: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect data-ic-fill data-ic-stroke x="3" y="4.5" width="18" height="16.5" rx="2.5" fill="#f43f5e" fill-opacity="0.15" stroke="#f43f5e"/><path data-ic-stroke d="M8 2.5v3.5M16 2.5v3.5M3 9.5h18" stroke="#f43f5e"/><circle data-ic-dot cx="9" cy="14" r="1.1" fill="#f43f5e"/><circle data-ic-dot cx="15" cy="14" r="1.1" fill="#f43f5e"/></svg>`,
+  logs: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect data-ic-fill data-ic-stroke x="3" y="4" width="18" height="16" rx="2.5" fill="#34d399" fill-opacity="0.14" stroke="#34d399"/><path data-ic-stroke d="M7.5 9.5 10.5 12l-3 2.5M12.5 14.5h4" stroke="#34d399"/></svg>`,
+  account: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path data-ic-fill data-ic-stroke d="M12 3 4.5 6.2v5.4c0 4.6 3.2 8.7 7.5 9.9 4.3-1.2 7.5-5.3 7.5-9.9V6.2L12 3Z" fill="#a78bfa" fill-opacity="0.17" stroke="#a78bfa"/><circle data-ic-stroke cx="12" cy="10.5" r="2.2" stroke="#a78bfa"/><path data-ic-stroke d="M8.5 16.5c.9-1.4 2.1-2 3.5-2s2.6.6 3.5 2" stroke="#a78bfa"/></svg>`,
+  about: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path data-ic-fill data-ic-stroke d="M13 2 4.5 13.5h6L9.5 22l10-12h-6L13 2Z" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b"/></svg>`,
+  close: `<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path data-ic-stroke d="M6 6l12 12M18 6 6 18" stroke="currentColor"/></svg>`,
+};
+
+function svgIcon(name) {
+  return SVG_ICONS[name] || "";
+}
+
+function mountStaticIcons() {
+  if (el("btn-info")) el("btn-info").innerHTML = svgIcon("info");
+  if (el("btn-refresh")) el("btn-refresh").innerHTML = svgIcon("refresh");
+  if (el("btn-settings")) el("btn-settings").innerHTML = svgIcon("settings");
+  if (el("btn-banner-dismiss")) el("btn-banner-dismiss").innerHTML = svgIcon("close");
+  if (el("history-search-clear")) el("history-search-clear").innerHTML = svgIcon("close");
+  if (el("modal-close")) el("modal-close").innerHTML = svgIcon("close");
+}
+
 const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
 function fmtNum(val) {
   const s = String(val ?? "");
@@ -308,6 +339,7 @@ async function silentUpdateCheck() {
 }
 
 async function init() {
+  mountStaticIcons();
   bindEvents();
   await refreshToday();
   setInterval(refreshToday, 60000);
@@ -316,6 +348,7 @@ async function init() {
   try {
     state.bootstrap = await invoke("get_app_state");
     applyTheme(state.bootstrap?.config?.theme || "auto");
+    applyIconStyle(state.bootstrap?.config?.icon_style || "colored");
     applyLanguage(state.bootstrap?.config?.language || "en");
     state.statusMode = "ready"; el("status-text").textContent = t().ready;
 
@@ -1388,26 +1421,26 @@ async function openSettingsModal(activePage = "general") {
 
   const navItems = isFa
     ? [
-        ["general", "⚙️", "عمومی"],
-        ["bills", "📄", "قبض‌ها"],
-        ["refresh", "🔄", "بروزرسانی"],
-        ["notif", "🔔", "اعلان‌ها"],
-        ["history", "🕘", "تاریخچه"],
-        ["calendar", "📅", "تقویم"],
-        ["logs", "📜", "گزارش‌ها"],
-        ["account", "🔐", "حساب کاربری"],
-        ["about", "ℹ️", "درباره و بروزرسانی"],
+        ["general", svgIcon("settings"), "عمومی"],
+        ["bills", svgIcon("bills"), "قبض‌ها"],
+        ["refresh", svgIcon("refresh"), "بروزرسانی"],
+        ["notif", svgIcon("notif"), "اعلان‌ها"],
+        ["history", svgIcon("history"), "تاریخچه"],
+        ["calendar", svgIcon("calendar"), "تقویم"],
+        ["logs", svgIcon("logs"), "گزارش‌ها"],
+        ["account", svgIcon("account"), "حساب کاربری"],
+        ["about", svgIcon("about"), "درباره و بروزرسانی"],
       ]
     : [
-        ["general", "⚙️", "General"],
-        ["bills", "📄", "Bills"],
-        ["refresh", "🔄", "Refresh"],
-        ["notif", "🔔", "Notifications"],
-        ["history", "🕘", "History"],
-        ["calendar", "📅", "Calendar"],
-        ["logs", "📜", "Logs"],
-        ["account", "🔐", "Account"],
-        ["about", "ℹ️", "About & Updates"],
+        ["general", svgIcon("settings"), "General"],
+        ["bills", svgIcon("bills"), "Bills"],
+        ["refresh", svgIcon("refresh"), "Refresh"],
+        ["notif", svgIcon("notif"), "Notifications"],
+        ["history", svgIcon("history"), "History"],
+        ["calendar", svgIcon("calendar"), "Calendar"],
+        ["logs", svgIcon("logs"), "Logs"],
+        ["account", svgIcon("account"), "Account"],
+        ["about", svgIcon("about"), "About & Updates"],
       ];
 
   const navHtml = navItems
@@ -1446,6 +1479,16 @@ async function openSettingsModal(activePage = "general") {
                 <option value="auto" ${(cfg.theme || "auto") === "auto" ? "selected" : ""}>${isFa ? "خودکار (ویندوز)" : "Auto (System)"}</option>
                 <option value="dark" ${cfg.theme === "dark" ? "selected" : ""}>${isFa ? "تیره" : "Dark"}</option>
                 <option value="light" ${cfg.theme === "light" ? "selected" : ""}>${isFa ? "روشن" : "Light"}</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div>
+                <strong>${isFa ? "سبک آیکون‌ها" : "Icon Style"}</strong>
+                <div class="settings-hint">${isFa ? "نمایش آیکون‌های SVG به صورت رنگی یا تک‌رنگ" : "Use colored or monochrome custom SVG icons"}</div>
+              </div>
+              <select id="set-icon-style" class="form-input" style="width:160px">
+                <option value="colored" ${(cfg.icon_style || "colored") === "colored" ? "selected" : ""}>${isFa ? "آیکون‌های رنگی" : "Colored SVGs"}</option>
+                <option value="mono" ${cfg.icon_style === "mono" ? "selected" : ""}>${isFa ? "آیکون‌های تک‌رنگ" : "Monochrome SVGs"}</option>
               </select>
             </div>
             <label class="checkbox-row"><input id="set-fa-digits" type="checkbox" ${cfg.persian_digits ? "checked" : ""} /> ${isFa ? "نمایش اعداد با ارقام فارسی (۰-۹)" : "Use Persian digits (۰-۹) in Persian mode"}</label>
@@ -1735,6 +1778,9 @@ async function openSettingsModal(activePage = "general") {
   el("set-theme").addEventListener("change", (e) => {
     applyTheme(e.target.value);
   });
+  el("set-icon-style").addEventListener("change", (e) => {
+    applyIconStyle(e.target.value);
+  });
 
   el("set-lang").addEventListener("change", async (e) => {
     const newLang = e.target.value;
@@ -1746,6 +1792,7 @@ async function openSettingsModal(activePage = "general") {
         github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
         language: newLang,
         theme: el("set-theme")?.value || cfg.theme || "auto",
+        icon_style: el("set-icon-style")?.value || cfg.icon_style || "colored",
         auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
         persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
         close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),
@@ -1946,6 +1993,7 @@ async function openSettingsModal(activePage = "general") {
           github_repo: cfg.github_repo || "M-Zoghi/barghe-maa",
           language: newLang,
           theme: el("set-theme")?.value || cfg.theme || "auto",
+          icon_style: el("set-icon-style")?.value || cfg.icon_style || "colored",
           auto_check_updates: el("set-auto-update") ? el("set-auto-update").checked : (cfg.auto_check_updates !== false),
           persian_digits: el("set-fa-digits") ? el("set-fa-digits").checked : Boolean(cfg.persian_digits),
           close_to_tray: el("set-close-tray") ? el("set-close-tray").checked : (cfg.close_to_tray !== false),

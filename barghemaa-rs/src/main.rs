@@ -60,6 +60,10 @@ struct RefreshResponse {
     token_expired: bool,
 }
 
+fn default_icon_style() -> String {
+    "colored".to_string()
+}
+
 #[derive(Deserialize)]
 struct SettingsUpdate {
     auto_check_interval: u64,
@@ -76,6 +80,8 @@ struct SettingsUpdate {
     github_repo: String,
     language: String,
     theme: String,
+    #[serde(default = "default_icon_style")]
+    icon_style: String,
     auto_check_updates: bool,
     persian_digits: bool,
     close_to_tray: bool,
@@ -401,6 +407,7 @@ fn save_settings(settings: SettingsUpdate, state: State<AppState>) -> Result<App
     cfg_mgr.config.github_repo = settings.github_repo.trim().to_string();
     cfg_mgr.config.language = if settings.language == "fa" { "fa".into() } else { "en".into() };
     cfg_mgr.config.theme = match settings.theme.as_str() { "dark" => "dark".into(), "light" => "light".into(), _ => "auto".into() };
+    cfg_mgr.config.icon_style = if settings.icon_style == "mono" { "mono".into() } else { "colored".into() };
     cfg_mgr.config.auto_check_updates = settings.auto_check_updates;
     cfg_mgr.config.persian_digits = settings.persian_digits;
     cfg_mgr.config.close_to_tray = settings.close_to_tray;
@@ -897,7 +904,7 @@ fn main() {
                             if fired.insert(key) {
                                 let title = if is_fa { "هشدار برق ما" } else { "Barghe Maa Alert" };
                                 let body = if is_fa { "قطعی برق هم‌اکنون شروع شد!" } else { "Blackout is starting now!" };
-                                send_notification(title.into(), body);
+                                send_notification(title.into(), body.into());
                             }
                         }
                     }

@@ -34,6 +34,7 @@ pub struct AppConfig {
     pub github_repo: String,
     pub language: String,
     pub theme: String,
+    pub icon_style: String,
     pub auto_check_updates: bool,
     pub persian_digits: bool,
     pub close_to_tray: bool,
@@ -60,6 +61,7 @@ impl Default for AppConfig {
             github_repo: "M-Zoghi/barghe-maa".to_string(),
             language: "en".to_string(),
             theme: "auto".to_string(),
+            icon_style: "colored".to_string(),
             auto_check_updates: true,
             persian_digits: false,
             close_to_tray: true,
@@ -193,6 +195,12 @@ impl ConfigManager {
                 cfg.theme = th;
             }
         }
+        if let Some(v) = raw_kv.get("icon_style") {
+            let is = v.trim().to_lowercase();
+            if is == "mono" || is == "colored" {
+                cfg.icon_style = is;
+            }
+        }
         if let Some(v) = raw_kv.get("close_to_tray") {
             cfg.close_to_tray = parse_bool(v, true);
         }
@@ -292,6 +300,8 @@ impl ConfigManager {
             .insert("language".into(), self.config.language.clone());
         self.raw_kv
             .insert("theme".into(), self.config.theme.clone());
+        self.raw_kv
+            .insert("icon_style".into(), self.config.icon_style.clone());
         self.raw_kv
             .insert("auto_check_updates".into(), bool_to_ini(self.config.auto_check_updates));
         self.raw_kv
