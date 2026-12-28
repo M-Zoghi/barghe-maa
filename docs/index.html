@@ -319,7 +319,7 @@
     </header>
 
     <section class="hero">
-      <span class="pill-badge" id="hero-badge">⚡ نسخه ۳.۲.۱ • ساخته شده با Rust + Tauri</span>
+      <span class="pill-badge" id="hero-badge">⚡ نسخه ۳.۲.۵ • ساخته شده با Rust + Tauri</span>
       <h1 id="hero-title">پیگیری هوشمند قطعی‌های برق بدون سردرگمی</h1>
       <p id="hero-desc">
         یک برنامه دسکتاپ فوق‌العاده سریع و سبک (~۹ مگابایت) برای ویندوز جهت مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و هشدار زنده.
@@ -386,6 +386,14 @@
 
     <section class="features" id="features-grid"></section>
 
+    <section class="feature-card" style="display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;text-align:start;max-width:680px;margin:0 auto">
+      <img src="barghemaa-meme.png" alt="BargheMaa Meme" style="width:110px;height:auto;flex-shrink:0" />
+      <div style="display:flex;flex-direction:column;gap:6px;max-width:440px">
+        <h3 id="meme-title" style="margin:0">برق من؟ نه، برق ما!</h3>
+        <p id="meme-desc" style="margin:0;color:var(--text-muted)">چون وقتی برق می‌ره، دیگه مال من و تو نیست — برقِ ماست.</p>
+      </div>
+    </section>
+
     <footer class="footer" id="footer-text">
       ساخته‌شده با ❤️ و Rust • بروزرسانی خودکار از طریق GitHub Releases • <a href="https://github.com/M-Zoghi/barghe-maa" target="_blank" rel="noopener">مخزن گیت‌هاب</a>
     </footer>
@@ -398,7 +406,7 @@
         toggle: "English",
         brand: "برق ما",
         navDl: "دانلود ویندوز",
-        badge: "⚡ نسخه ۳.۲.۱ • ساخته شده با Rust + Tauri",
+        badge: "⚡ نسخه ۳.۲.۵ • ساخته شده با Rust + Tauri",
         title: "پیگیری هوشمند قطعی‌های برق بدون سردرگمی",
         desc: "یک برنامه دسکتاپ فوق‌العاده سریع و سبک (~۹ مگابایت) برای ویندوز جهت مشاهده برنامه قطعی برق (سرویس ساپا) — با تقویم شمسی، مدیریت چند قبض، پیش‌بینی الگو، نقشه حرارتی و هشدار زنده.",
         ctaDl: "⬇️ دانلود نسخه ویندوز (.exe)",
@@ -435,7 +443,7 @@
         toggle: "فارسی",
         brand: "BargheMaa",
         navDl: "Download",
-        badge: "⚡ v3.2.1 • Built with Rust + Tauri",
+        badge: "⚡ v3.2.5 • Built with Rust + Tauri",
         title: "Track Power Blackouts Without the Guesswork",
         desc: "A blazing-fast, lightweight (~9 MB) Windows desktop tracker for Iran's Saapa electricity blackout schedule — with Jalali calendar support, multi-bill tracking, pattern prediction, heatmaps, and live countdown alerts.",
         ctaDl: "⬇️ Download for Windows (.exe)",
@@ -530,6 +538,8 @@
       document.getElementById("features-grid").innerHTML = c.features
         .map(([ic, h, p]) => `<div class="feature-card"><span class="feature-icon">${ic}</span><h3>${h}</h3><p>${p}</p></div>`)
         .join("");
+      document.getElementById("meme-title").textContent = lang === "fa" ? "برق من؟ نه، برق ما!" : "My Power? No, OUR Power!";
+      document.getElementById("meme-desc").textContent = lang === "fa" ? "چون وقتی برق می‌ره، دیگه مال من و تو نیست — برقِ ماست." : "Because when the power goes out, it's not my power — it's OUR power.";
       document.getElementById("footer-text").innerHTML = c.footer;
       renderPreviewPanel();
       tickCountdown();

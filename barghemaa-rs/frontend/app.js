@@ -1792,6 +1792,13 @@ async function openSettingsModal(activePage = "general") {
             </div>
             <div id="update-status" class="settings-hint"></div>
           </div>
+          <div class="settings-card" style="flex-direction:row;align-items:center;gap:14px">
+            <img src="barghemaa-meme.png" alt="BargheMaa" style="width:78px;height:auto;flex-shrink:0;border-radius:8px" />
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <strong>${isFa ? "برق من؟ نه، برق ما!" : "My Power? No, OUR Power!"}</strong>
+              <span class="settings-hint">${isFa ? "چون وقتی برق می‌ره، دیگه برق من نیست — برقِ ماست." : "Because when the power goes out, it's OUR blackout."}</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
