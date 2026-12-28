@@ -41,9 +41,22 @@
       </div>
     </div>
 
+    <!-- Token Expiration Banner -->
+    <div id="token-banner" class="update-banner hidden" style="border-color:var(--danger);background:rgba(220,38,38,0.1)">
+      <span id="token-banner-text"></span>
+      <div class="row-gap">
+        <button id="btn-token-relogin" class="btn btn-primary"></button>
+        <button id="btn-token-dismiss" class="icon-btn"></button>
+      </div>
+    </div>
+
     <!-- Main Tab Panels -->
     <main class="tab-panels">
       <section id="tab-planned" class="tab-panel active">
+        <div class="history-search-bar">
+          <input id="planned-search" class="form-input" style="flex:1" placeholder="Search planned..." />
+          <button id="planned-search-clear" class="icon-btn hidden" title="Clear"></button>
+        </div>
         <div class="table-wrap"><table class="data-table" id="table-planned"></table></div>
       </section>
       <section id="tab-current" class="tab-panel">

@@ -777,8 +777,16 @@ fn main() {
             cache: Mutex::new(HashMap::new()),
         })
         .setup(move |app| {
-            let show_item = MenuItem::with_id(app, "show", "Show BargheMaa", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let is_fa_tray = app
+                .state::<AppState>()
+                .config
+                .lock()
+                .map(|c| c.config.language == "fa")
+                .unwrap_or(false);
+            let show_label = if is_fa_tray { "نمایش برق ما" } else { "Show BargheMaa" };
+            let quit_label = if is_fa_tray { "خروج" } else { "Quit" };
+            let show_item = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::with_id("main-tray")

@@ -196,7 +196,9 @@ const state = {
   lastRefreshDate: null,
   statusMode: "ready",
   billDetailsCache: {},
+  plannedQuery: "",
   historyQuery: "",
+  onModalCancel: null,
   lastTrayTip: "",
   lastTrayTipAt: 0,
   availableUpdate: null,
@@ -240,6 +242,8 @@ function mountStaticIcons() {
   if (el("btn-refresh")) el("btn-refresh").innerHTML = svgIcon("refresh");
   if (el("btn-settings")) el("btn-settings").innerHTML = svgIcon("settings");
   if (el("btn-banner-dismiss")) el("btn-banner-dismiss").innerHTML = svgIcon("close");
+  if (el("btn-token-dismiss")) el("btn-token-dismiss").innerHTML = svgIcon("close");
+  if (el("planned-search-clear")) el("planned-search-clear").innerHTML = svgIcon("close");
   if (el("history-search-clear")) el("history-search-clear").innerHTML = svgIcon("close");
   if (el("modal-close")) el("modal-close").innerHTML = svgIcon("close");
 }
@@ -274,6 +278,7 @@ function applyLanguage(lang) {
   el("btn-refresh").title = dict.tipRefresh;
   el("btn-settings").title = dict.tipSettings;
   el("ctx-copy").textContent = dict.copyAction;
+  if (el("planned-search")) el("planned-search").placeholder = state.lang === "fa" ? "جستجو در قطعی‌های برنامه‌ریزی شده..." : "Search planned (date, reason, address...)";
   if (el("history-search")) el("history-search").placeholder = state.lang === "fa" ? "جستجو در تاریخچه (تاریخ، علت، آدرس...)" : "Search history (date, reason, address...)";
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -294,6 +299,38 @@ function applyLanguage(lang) {
   refreshToday();
   renderBillsDropdown();
   renderActiveViews();
+  checkTokenExpirationWarning();
+}
+
+function checkTokenExpirationWarning() {
+  const banner = el("token-banner");
+  const txt = el("token-banner-text");
+  const btn = el("btn-token-relogin");
+  if (!banner || !txt || !btn) return;
+  const info = state.bootstrap?.jwt_info;
+  if (!state.bootstrap?.has_credentials || !info) {
+    banner.classList.add("hidden");
+    return;
+  }
+  const isFa = state.lang === "fa";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const remHours = info.exp_epoch_secs ? Math.max(0, Math.ceil((info.exp_epoch_secs - nowSec) / 3600)) : null;
+
+  if (info.expired) {
+    txt.textContent = isFa
+      ? "توکن نشست شما منقضی شده است — لطفاً دوباره وارد شوید."
+      : "Your session token has expired — please re-login.";
+    btn.textContent = t().relogin;
+    banner.classList.remove("hidden");
+  } else if (remHours !== null && remHours <= 24) {
+    txt.textContent = isFa
+      ? `توکن شما تا ${fmtNum(remHours)} ساعت دیگر منقضی می‌شود.`
+      : `Your session token expires in ${remHours} hour(s).`;
+    btn.textContent = t().relogin;
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
 }
 
 async function silentUpdateCheck() {
@@ -356,6 +393,7 @@ async function init() {
       openLoginModal();
       return;
     }
+    checkTokenExpirationWarning();
     const cached = await invoke("get_cached_views");
     state.viewsByBill = cached;
     renderActiveViews();
@@ -383,11 +421,21 @@ function bindEvents() {
   el("btn-settings").addEventListener("click", () => openSettingsModal("general"));
   el("today-label").addEventListener("click", openCalendarModal);
   el("modal-close").addEventListener("click", closeModal);
+  el("planned-search").addEventListener("input", (e) => {
+    state.plannedQuery = normalizeSearchQuery(e.target.value);
+    el("planned-search-clear").classList.toggle("hidden", !state.plannedQuery);
+    const view = state.viewsByBill[state.currentBillId] || { planned: [] };
+    renderPlannedFiltered(view.planned);
+  });
+  el("planned-search-clear").addEventListener("click", () => {
+    state.plannedQuery = "";
+    el("planned-search").value = "";
+    el("planned-search-clear").classList.add("hidden");
+    const view = state.viewsByBill[state.currentBillId] || { planned: [] };
+    renderPlannedFiltered(view.planned);
+  });
   el("history-search").addEventListener("input", (e) => {
-    const rawQ = e.target.value.trim().toLowerCase();
-    state.historyQuery = rawQ
-      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    state.historyQuery = normalizeSearchQuery(e.target.value);
     el("history-search-clear").classList.toggle("hidden", !state.historyQuery);
     const view = state.viewsByBill[state.currentBillId] || { history: [] };
     renderHistoryFiltered(view.history);
@@ -400,8 +448,26 @@ function bindEvents() {
     renderHistoryFiltered(view.history);
   });
   el("btn-banner-dismiss").addEventListener("click", () => el("update-banner").classList.add("hidden"));
+  el("btn-token-relogin").addEventListener("click", () => {
+    el("token-banner").classList.add("hidden");
+    openLoginModal();
+  });
+  el("btn-token-dismiss").addEventListener("click", () => el("token-banner").classList.add("hidden"));
   el("modal-backdrop").addEventListener("click", (e) => {
     if (e.target === el("modal-backdrop")) closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      el("context-menu").classList.add("hidden");
+      if (!el("modal-backdrop").classList.contains("hidden")) {
+        closeModal();
+      }
+    } else if ((e.ctrlKey && e.key.toLowerCase() === "r") || e.key === "F5") {
+      e.preventDefault();
+      if (state.bootstrap?.has_credentials && !el("btn-refresh").disabled) {
+        doRefresh();
+      }
+    }
   });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -551,7 +617,7 @@ function renderBillsDropdown() {
 
 function renderActiveViews() {
   const view = state.viewsByBill[state.currentBillId] || { current: [], planned: [], history: [] };
-  renderBlackoutTable("table-planned", view.planned);
+  renderPlannedFiltered(view.planned);
   renderBlackoutTable("table-current", view.current);
   renderHistoryFiltered(view.history);
   renderPrediction(view.history);
@@ -579,13 +645,17 @@ function billDisplayName(billId) {
   return b ? (b.label || b.bill_id) : billId;
 }
 
-function renderHistoryFiltered(rows) {
-  const q = state.historyQuery;
-  if (!q) {
-    renderBlackoutTable("table-history", rows);
-    return;
-  }
-  const filtered = (rows || []).filter((r) => {
+function normalizeSearchQuery(val) {
+  return String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
+function filterBlackoutRows(rows, q) {
+  if (!q) return rows || [];
+  return (rows || []).filter((r) => {
     const lbl = billDisplayName(r.bill_id).toLowerCase();
     return (
       (r.outage_date || "").toLowerCase().includes(q) ||
@@ -597,7 +667,14 @@ function renderHistoryFiltered(rows) {
       lbl.includes(q)
     );
   });
-  renderBlackoutTable("table-history", filtered);
+}
+
+function renderPlannedFiltered(rows) {
+  renderBlackoutTable("table-planned", filterBlackoutRows(rows, state.plannedQuery));
+}
+
+function renderHistoryFiltered(rows) {
+  renderBlackoutTable("table-history", filterBlackoutRows(rows, state.historyQuery));
 }
 
 function renderBlackoutTable(tableId, rows) {
@@ -1098,9 +1175,57 @@ function openCalendarModal() {
 }
 
 function openModal(title, html) {
+  state.onModalCancel = null;
   el("modal-title").textContent = title;
   el("modal-body").innerHTML = html;
   el("modal-backdrop").classList.remove("hidden");
+}
+
+function showConfirmModal(title, message, onConfirm, onCancel = null, danger = true) {
+  const isFa = state.lang === "fa";
+  openModal(
+    title,
+    `
+    <p style="font-size:13px;line-height:1.6;color:var(--text)">${escapeHtml(message)}</p>
+    <div class="row-gap" style="justify-content:flex-end">
+      <button id="btn-confirm-cancel" class="btn">${isFa ? "انصراف" : "Cancel"}</button>
+      <button id="btn-confirm-ok" class="btn ${danger ? "btn-danger" : "btn-primary"}">${isFa ? "تایید" : "Confirm"}</button>
+    </div>
+    `
+  );
+  el("btn-confirm-cancel").addEventListener("click", () => {
+    if (onCancel) onCancel();
+    else closeModal();
+  });
+  el("btn-confirm-ok").addEventListener("click", () => onConfirm());
+}
+
+function showPromptModal(title, label, initialValue, onSubmit, onCancel = null) {
+  const isFa = state.lang === "fa";
+  openModal(
+    title,
+    `
+    <div class="form-group">
+      <label>${escapeHtml(label)}</label>
+      <input id="prompt-modal-input" class="form-input" value="${escapeHtml(initialValue || "")}" />
+    </div>
+    <div class="row-gap" style="justify-content:flex-end">
+      <button id="btn-prompt-cancel" class="btn">${isFa ? "انصراف" : "Cancel"}</button>
+      <button id="btn-prompt-ok" class="btn btn-primary">${isFa ? "ذخیره" : "Save"}</button>
+    </div>
+    `
+  );
+  const inp = el("prompt-modal-input");
+  inp.focus();
+  inp.select();
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") onSubmit(inp.value);
+  });
+  el("btn-prompt-cancel").addEventListener("click", () => {
+    if (onCancel) onCancel();
+    else closeModal();
+  });
+  el("btn-prompt-ok").addEventListener("click", () => onSubmit(inp.value));
 }
 
 function showErrorModal(title, message) {
@@ -1119,6 +1244,11 @@ function showErrorModal(title, message) {
 
 function closeModal() {
   el("modal-backdrop").classList.add("hidden");
+  if (typeof state.onModalCancel === "function") {
+    const fn = state.onModalCancel;
+    state.onModalCancel = null;
+    fn();
+  }
 }
 
 let _probeSeq = 0;
@@ -1301,6 +1431,7 @@ function openLoginModal() {
     try {
       state.bootstrap = await invoke("verify_otp", { mobile, code });
       closeModal();
+      checkTokenExpirationWarning();
       refreshToday();
   renderBillsDropdown();
       await doRefresh();
@@ -1371,6 +1502,7 @@ function openLoginModal() {
         mobile: el("login-mobile").value.trim(),
       });
       closeModal();
+      checkTokenExpirationWarning();
       refreshToday();
       renderBillsDropdown();
       await doRefresh();
@@ -1655,6 +1787,18 @@ async function openSettingsModal(activePage = "general") {
   `
   );
 
+  const origTheme = cfg.theme || "auto";
+  const origIconStyle = cfg.icon_style || "colored";
+  const origFaDigits = Boolean(cfg.persian_digits);
+  state.onModalCancel = () => {
+    applyTheme(origTheme);
+    applyIconStyle(origIconStyle);
+    if (state.bootstrap?.config) {
+      state.bootstrap.config.persian_digits = origFaDigits;
+      applyLanguage(state.lang);
+    }
+  };
+
   let logsLoaded = false;
   const loadLogs = async () => {
     const viewer = el("logs-viewer");
@@ -1723,19 +1867,25 @@ async function openSettingsModal(activePage = "general") {
     });
 
     card.querySelectorAll(".btn-edit-bill").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const newLbl = prompt(isFa ? "نام جدید قبض:" : "New bill label:", btn.dataset.lbl || "");
-        if (newLbl === null) return;
-        renderBillsSettingsList(dict.loading);
-        try {
-          state.bootstrap.config.bills = await invoke("update_bill_label", { billId: btn.dataset.id, label: newLbl });
-          refreshToday();
-          renderBillsDropdown();
-        } catch (err) {
-          showErrorModal(isFa ? "خطا در ویرایش قبض" : "Edit Bill Failed", String(err));
-        } finally {
-          renderBillsSettingsList();
-        }
+      btn.addEventListener("click", () => {
+        const bid = btn.dataset.id;
+        state.onModalCancel = null;
+        showPromptModal(
+          isFa ? "ویرایش نام قبض" : "Edit Bill Label",
+          isFa ? "نام جدید قبض:" : "New bill label:",
+          btn.dataset.lbl || "",
+          async (newLbl) => {
+            try {
+              state.bootstrap.config.bills = await invoke("update_bill_label", { billId: bid, label: newLbl });
+              refreshToday();
+              renderBillsDropdown();
+              openSettingsModal("bills");
+            } catch (err) {
+              showErrorModal(isFa ? "خطا در ویرایش قبض" : "Edit Bill Failed", String(err));
+            }
+          },
+          () => openSettingsModal("bills")
+        );
       });
     });
 
@@ -1783,6 +1933,7 @@ async function openSettingsModal(activePage = "general") {
   });
 
   el("set-lang").addEventListener("change", async (e) => {
+    state.onModalCancel = null;
     const newLang = e.target.value;
     applyLanguage(newLang);
     state.bootstrap.config.language = newLang;
@@ -1864,17 +2015,25 @@ async function openSettingsModal(activePage = "general") {
     URL.revokeObjectURL(url);
   });
 
-  el("btn-clr-bill-hist")?.addEventListener("click", async () => {
+  el("btn-clr-bill-hist")?.addEventListener("click", () => {
     const bid = el("hist-bill-sel").value;
     if (!bid) return;
-    if (!confirm(isFa ? "آیا از پاک کردن تاریخچه این قبض مطمئن هستید؟" : "Clear history for this bill?")) return;
-    try {
-      await invoke("clear_bill_history", { billId: bid });
-      state.viewsByBill = await invoke("get_cached_views");
-      renderActiveViews();
-    } catch (err) {
-      showErrorModal(isFa ? "خطا" : "Error", String(err));
-    }
+    state.onModalCancel = null;
+    showConfirmModal(
+      isFa ? "حذف تاریخچه قبض" : "Clear Bill History",
+      isFa ? "آیا از پاک کردن تاریخچه این قبض مطمئن هستید؟" : "Clear history for this bill?",
+      async () => {
+        try {
+          await invoke("clear_bill_history", { billId: bid });
+          state.viewsByBill = await invoke("get_cached_views");
+          renderActiveViews();
+          openSettingsModal("history");
+        } catch (err) {
+          showErrorModal(isFa ? "خطا" : "Error", String(err));
+        }
+      },
+      () => openSettingsModal("history")
+    );
   });
 
   el("btn-refresh-logs").addEventListener("click", loadLogs);
@@ -1927,15 +2086,23 @@ async function openSettingsModal(activePage = "general") {
     }
   });
 
-  el("btn-clear-hist").addEventListener("click", async () => {
-    if (!confirm(isFa ? "آیا از پاک کردن کل تاریخچه مطمئن هستید؟" : "Are you sure you want to clear all history?")) return;
-    try {
-      await invoke("clear_history");
-      state.viewsByBill = await invoke("get_cached_views");
-      renderActiveViews();
-    } catch (err) {
-      showErrorModal(isFa ? "خطا" : "Error", String(err));
-    }
+  el("btn-clear-hist").addEventListener("click", () => {
+    state.onModalCancel = null;
+    showConfirmModal(
+      isFa ? "پاک کردن کل تاریخچه" : "Clear All History",
+      isFa ? "آیا از پاک کردن کل تاریخچه مطمئن هستید؟ این عملیات قابل بازگشت نیست." : "Are you sure you want to clear all history? This cannot be undone.",
+      async () => {
+        try {
+          await invoke("clear_history");
+          state.viewsByBill = await invoke("get_cached_views");
+          renderActiveViews();
+          openSettingsModal("history");
+        } catch (err) {
+          showErrorModal(isFa ? "خطا" : "Error", String(err));
+        }
+      },
+      () => openSettingsModal("history")
+    );
   });
 
   el("btn-export-ics").addEventListener("click", async () => {
@@ -2013,6 +2180,7 @@ async function openSettingsModal(activePage = "general") {
     if (state.bootstrap?.config?.auto_check_updates !== false) {
       setTimeout(silentUpdateCheck, 3000);
     }
+    state.onModalCancel = null;
     closeModal();
   });
 
